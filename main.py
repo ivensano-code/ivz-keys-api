@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import BulkWriteError, DuplicateKeyError, PyMongoError
 
 load_dotenv()
 
@@ -68,7 +68,12 @@ logs = db["logs"]
 async def lifespan(app: FastAPI):
     try:
         keys.create_index([("key", ASCENDING)], unique=True)
-        keys.create_index([("cliente_usuario", ASCENDING)], unique=True)
+        # usuário único só quando existe (keys geradas em lote ainda não têm usuário)
+        idx = keys.index_information().get("cliente_usuario_1")
+        if idx and "partialFilterExpression" not in idx:
+            keys.drop_index("cliente_usuario_1")
+        keys.create_index([("cliente_usuario", ASCENDING)], unique=True, name="cliente_usuario_1",
+                          partialFilterExpression={"cliente_usuario": {"$type": "string"}})
         logs.create_index([("ts", ASCENDING)], expireAfterSeconds=90 * 24 * 3600)  # logs somem em 90 dias
         log.info("MongoDB conectado e índices OK.")
     except PyMongoError as e:
@@ -219,7 +224,7 @@ def publico(d: dict) -> dict:
         "key": d["key"],
         "cliente_nome": d.get("cliente_nome", ""),
         "cliente_usuario": d.get("cliente_usuario", ""),
-        "cliente_senha": MASCARA,  # o hash nunca sai do servidor
+        "cliente_senha": MASCARA if d.get("cliente_senha_hash") else "",  # o hash nunca sai do servidor
         "hwid": d.get("hwid") or "",
         "status": status_efetivo(d),
         "criado_em": iso(d.get("criado_em")),
@@ -318,11 +323,17 @@ class AdminLoginIn(BaseModel):
 
 
 class CreateKeyIn(BaseModel):
-    cliente_nome: str = Field(min_length=1, max_length=80)
-    cliente_usuario: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
-    cliente_senha: str = Field(min_length=6, max_length=72)
+    # nome, usuário e senha são opcionais: a key pode ser gerada "sozinha" e vinculada depois
+    cliente_nome: Optional[str] = Field(default=None, max_length=80)
+    cliente_usuario: Optional[str] = Field(default=None, max_length=40)
+    cliente_senha: Optional[str] = Field(default=None, max_length=72)
     dias: Optional[int] = Field(default=None, ge=1, le=3650)  # vazio/null = vitalício
     hwid: Optional[str] = Field(default=None, max_length=128)
+
+
+class CreateKeysIn(BaseModel):
+    quantidade: int = Field(ge=1, le=1000)
+    dias: Optional[int] = Field(default=None, ge=1, le=3650)  # vazio/null = vitalício
 
 
 class KeyIn(BaseModel):
@@ -389,31 +400,69 @@ def painel():
     return FileResponse(Path(__file__).parent / "static" / "admin.html")
 
 
-@app.post("/create_key", dependencies=[Depends(exigir_admin)])
-def create_key(body: CreateKeyIn, request: Request):
+def _novo_doc(dias, nome="", usuario="", senha="", hwid=""):
     agora_ = agora()
     doc = {
-        "cliente_nome": body.cliente_nome.strip(),
-        "cliente_usuario": body.cliente_usuario.strip().lower(),
-        "cliente_senha_hash": hash_senha(body.cliente_senha),
-        "hwid": (body.hwid or "").strip(),
+        "cliente_nome": (nome or "").strip(),
+        "hwid": (hwid or "").strip(),
         "status": "ativo",
         "criado_em": agora_,
-        "expira_em": agora_ + timedelta(days=body.dias) if body.dias else None,
+        "expira_em": agora_ + timedelta(days=dias) if dias else None,
         "ultimo_login": None,
         "ip_ultimo_login": "",
     }
+    if usuario:
+        doc["cliente_usuario"] = usuario
+        doc["cliente_senha_hash"] = hash_senha(senha)
+    return doc
+
+
+@app.post("/create_key", dependencies=[Depends(exigir_admin)])
+def create_key(body: CreateKeyIn, request: Request):
+    usuario = (body.cliente_usuario or "").strip().lower()
+    senha = body.cliente_senha or ""
+    if usuario:
+        if not re.fullmatch(r"[a-z0-9_.-]{3,40}", usuario):
+            raise HTTPException(422, "Usuário inválido (3 a 40 letras, números, _ . -).")
+        if len(senha) < 6:
+            raise HTTPException(422, "A senha precisa ter pelo menos 6 caracteres.")
+    elif senha:
+        raise HTTPException(422, "Informe o usuário junto com a senha.")
+    doc = _novo_doc(body.dias, body.cliente_nome, usuario, senha, body.hwid)
     for _ in range(5):
         doc["key"] = gerar_key()
         try:
             keys.insert_one(dict(doc))
-            registrar("create_key", client_ip(request), True, doc["key"], doc["cliente_usuario"])
+            registrar("create_key", client_ip(request), True, doc["key"], usuario)
             return publico(doc)
         except DuplicateKeyError as e:
             if "cliente_usuario" in str(e):
                 raise HTTPException(409, "Esse usuário já existe.")
             # colisão de key (raríssima): tenta outra
     raise HTTPException(500, "Não consegui gerar uma key única.")
+
+
+@app.post("/create_keys", dependencies=[Depends(exigir_admin)])
+def create_keys(body: CreateKeysIn, request: Request):
+    """Gera várias keys sem usuário (o cliente é vinculado depois)."""
+    pendentes = [_novo_doc(body.dias) for _ in range(body.quantidade)]
+    criadas = []
+    for _ in range(5):
+        for d in pendentes:
+            d["key"] = gerar_key()
+        try:
+            keys.insert_many([dict(d) for d in pendentes], ordered=False)
+            criadas += pendentes
+            pendentes = []
+            break
+        except BulkWriteError as e:  # colisão de key (raríssima): refaz só as que falharam
+            falhas = {w["index"] for w in e.details.get("writeErrors", [])}
+            criadas += [d for i, d in enumerate(pendentes) if i not in falhas]
+            pendentes = [d for i, d in enumerate(pendentes) if i in falhas]
+    registrar("create_keys", client_ip(request), not pendentes, detalhe="%d key(s)" % len(criadas))
+    if pendentes:
+        raise HTTPException(500, "Só consegui gerar %d key(s)." % len(criadas))
+    return [publico(d) for d in criadas]
 
 
 @app.get("/list_keys", dependencies=[Depends(exigir_admin)])
@@ -454,6 +503,8 @@ def reset_hwid(body: KeyIn, request: Request):
 @app.post("/reset_senha", dependencies=[Depends(exigir_admin)])
 def reset_senha(body: ResetSenhaIn, request: Request):
     d = _achar_ou_404(body.key)
+    if not d.get("cliente_usuario"):
+        raise HTTPException(400, "Essa key ainda não tem usuário vinculado.")
     nova = body.nova_senha or gerar_senha()
     keys.update_one({"key": d["key"]}, {"$set": {"cliente_senha_hash": hash_senha(nova)}})
     registrar("reset_senha", client_ip(request), True, d["key"])
