@@ -218,10 +218,16 @@ def status_efetivo(d: dict) -> str:
     return "ativo"
 
 
+def norm_produto(p) -> str:
+    """Nome do produto padronizado (ex.: 'ivz clip ' -> 'IVZ CLIP'). Vazio = sem produto."""
+    return re.sub(r"\s+", " ", (p or "").strip()).upper()[:40]
+
+
 def publico(d: dict) -> dict:
     exp = aware(d.get("expira_em"))
     return {
         "key": d["key"],
+        "produto": d.get("produto") or "",
         "cliente_nome": d.get("cliente_nome", ""),
         "cliente_usuario": d.get("cliente_usuario", ""),
         "cliente_senha": MASCARA if d.get("cliente_senha_hash") else "",  # o hash nunca sai do servidor
@@ -241,6 +247,7 @@ def resposta(valido: bool, codigo: str, mensagem: str, doc: Optional[dict] = Non
         exp = aware(doc.get("expira_em"))
         out["data"] = {
             "key": doc.get("key", ""),
+            "produto": doc.get("produto") or "",
             "cliente": doc.get("cliente_nome", ""),
             "usuario": doc.get("cliente_usuario", ""),
             "vitalicio": exp is None,
@@ -250,8 +257,29 @@ def resposta(valido: bool, codigo: str, mensagem: str, doc: Optional[dict] = Non
     return out
 
 
-def liberar_acesso(doc: dict, hwid: str, ip: str, tipo: str, usuario: str = "") -> dict:
-    """Regras comuns de /validate e /login_cliente: bloqueio, expiração e HWID."""
+def conferir_produto(doc: dict, produto: str):
+    """
+    Cada key vale para UM produto só.
+      - key com produto definido: o app precisa mandar exatamente esse produto;
+      - key antiga sem produto: fica presa ao 1º produto que a usar (gravação atômica).
+    Devolve (ok, doc_atualizado).
+    """
+    pedido = norm_produto(produto)
+    atual = norm_produto(doc.get("produto"))
+    if atual:
+        return pedido == atual, doc
+    if not pedido:
+        return True, doc            # key antiga + app antigo que ainda não manda produto: não quebra
+    keys.update_one(
+        {"key": doc["key"], "$or": [{"produto": {"$exists": False}}, {"produto": ""}, {"produto": None}]},
+        {"$set": {"produto": pedido}},
+    )
+    novo = keys.find_one({"key": doc["key"]}) or doc
+    return norm_produto(novo.get("produto")) == pedido, novo
+
+
+def liberar_acesso(doc: dict, hwid: str, ip: str, tipo: str, usuario: str = "", produto: str = "") -> dict:
+    """Regras comuns de /validate e /login_cliente: bloqueio, expiração, produto e HWID."""
     key = doc["key"]
     st = status_efetivo(doc)
     if st == "bloqueado":
@@ -260,6 +288,11 @@ def liberar_acesso(doc: dict, hwid: str, ip: str, tipo: str, usuario: str = "") 
     if st == "expirado":
         registrar(tipo, ip, False, key, usuario, "expirada")
         return resposta(False, "expired", "Key expirada")
+
+    ok, doc = conferir_produto(doc, produto)
+    if not ok:
+        registrar(tipo, ip, False, key, usuario, "produto diferente (%s)" % norm_produto(produto))
+        return resposta(False, "wrong_product", "Essa key é de outro produto")
 
     hwid = hwid.strip()
     if not doc.get("hwid"):
@@ -311,12 +344,14 @@ def exigir_admin(request: Request, authorization: str = Header(default="")):
 class ValidateIn(BaseModel):
     key: str = Field(min_length=1, max_length=64)
     hwid: str = Field(min_length=8, max_length=128)
+    produto: Optional[str] = Field(default=None, max_length=40)
 
 
 class LoginClienteIn(BaseModel):
     usuario: str = Field(min_length=1, max_length=40)
     senha: str = Field(min_length=1, max_length=72)
     hwid: str = Field(min_length=8, max_length=128)
+    produto: Optional[str] = Field(default=None, max_length=40)
 
 
 class RegisterIn(BaseModel):
@@ -324,6 +359,7 @@ class RegisterIn(BaseModel):
     senha: str = Field(min_length=6, max_length=72)
     key: str = Field(min_length=1, max_length=64)
     hwid: str = Field(min_length=8, max_length=128)
+    produto: Optional[str] = Field(default=None, max_length=40)
 
 
 class AdminLoginIn(BaseModel):
@@ -337,11 +373,18 @@ class CreateKeyIn(BaseModel):
     cliente_senha: Optional[str] = Field(default=None, max_length=72)
     dias: Optional[int] = Field(default=None, ge=1, le=3650)  # vazio/null = vitalício
     hwid: Optional[str] = Field(default=None, max_length=128)
+    produto: Optional[str] = Field(default=None, max_length=40)
 
 
 class CreateKeysIn(BaseModel):
     quantidade: int = Field(ge=1, le=1000)
     dias: Optional[int] = Field(default=None, ge=1, le=3650)  # vazio/null = vitalício
+    produto: Optional[str] = Field(default=None, max_length=40)
+
+
+class ProdutoIn(BaseModel):
+    key: str = Field(min_length=1, max_length=64)
+    produto: str = Field(default="", max_length=40)
 
 
 class KeyIn(BaseModel):
@@ -373,7 +416,7 @@ def validate(body: ValidateIn, request: Request):
     if not doc:
         registrar("validate", ip, False, key, detalhe="key inexistente")
         return resposta(False, "invalid", "Key inválida")
-    return liberar_acesso(doc, body.hwid, ip, "validate")
+    return liberar_acesso(doc, body.hwid, ip, "validate", produto=body.produto or "")
 
 
 @app.post("/login_cliente")
@@ -386,7 +429,7 @@ def login_cliente(body: LoginClienteIn, request: Request):
     if not confere_senha(body.senha, doc.get("cliente_senha_hash") if doc else None):
         registrar("login_cliente", ip, False, usuario=usuario, detalhe="usuário/senha errados")
         return resposta(False, "bad_login", "Usuário ou senha incorretos")
-    return liberar_acesso(doc, body.hwid, ip, "login_cliente", usuario)
+    return liberar_acesso(doc, body.hwid, ip, "login_cliente", usuario, body.produto or "")
 
 
 @app.post("/register_cliente")
@@ -412,6 +455,10 @@ def register_cliente(body: RegisterIn, request: Request):
     if doc.get("cliente_usuario"):
         registrar("register", ip, False, key, usuario, "key já registrada")
         return resposta(False, "key_registered", "Essa key já foi registrada. Use Entrar.")
+    ok, doc = conferir_produto(doc, body.produto or "")
+    if not ok:
+        registrar("register", ip, False, key, usuario, "produto diferente (%s)" % norm_produto(body.produto))
+        return resposta(False, "wrong_product", "Essa key é de outro produto")
     if doc.get("hwid") and doc["hwid"] != hwid:
         registrar("register", ip, False, key, usuario, "hwid diferente")
         return resposta(False, "hwid_mismatch", "Key já usada em outro PC")
@@ -461,10 +508,11 @@ def painel():
     return FileResponse(Path(__file__).parent / "static" / "admin.html")
 
 
-def _novo_doc(dias, nome="", usuario="", senha="", hwid=""):
+def _novo_doc(dias, nome="", usuario="", senha="", hwid="", produto=""):
     agora_ = agora()
     doc = {
         "cliente_nome": (nome or "").strip(),
+        "produto": norm_produto(produto),
         "hwid": (hwid or "").strip(),
         "status": "ativo",
         "criado_em": agora_,
@@ -489,7 +537,7 @@ def create_key(body: CreateKeyIn, request: Request):
             raise HTTPException(422, "A senha precisa ter pelo menos 6 caracteres.")
     elif senha:
         raise HTTPException(422, "Informe o usuário junto com a senha.")
-    doc = _novo_doc(body.dias, body.cliente_nome, usuario, senha, body.hwid)
+    doc = _novo_doc(body.dias, body.cliente_nome, usuario, senha, body.hwid, body.produto)
     for _ in range(5):
         doc["key"] = gerar_key()
         try:
@@ -506,7 +554,7 @@ def create_key(body: CreateKeyIn, request: Request):
 @app.post("/create_keys", dependencies=[Depends(exigir_admin)])
 def create_keys(body: CreateKeysIn, request: Request):
     """Gera várias keys sem usuário (o cliente é vinculado depois)."""
-    pendentes = [_novo_doc(body.dias) for _ in range(body.quantidade)]
+    pendentes = [_novo_doc(body.dias, produto=body.produto) for _ in range(body.quantidade)]
     criadas = []
     for _ in range(5):
         for d in pendentes:
@@ -532,7 +580,7 @@ def list_keys(q: str = ""):
     q = q.strip()[:60]
     if q:
         rx = {"$regex": re.escape(q), "$options": "i"}
-        filtro = {"$or": [{"key": rx}, {"cliente_nome": rx}, {"cliente_usuario": rx}]}
+        filtro = {"$or": [{"key": rx}, {"cliente_nome": rx}, {"cliente_usuario": rx}, {"produto": rx}]}
     docs = keys.find(filtro).sort("criado_em", DESCENDING).limit(2000)
     return [publico(d) for d in docs]
 
@@ -571,6 +619,15 @@ def reset_senha(body: ResetSenhaIn, request: Request):
     registrar("reset_senha", client_ip(request), True, d["key"])
     # a senha em texto puro é devolvida UMA vez, só aqui, para você passar ao cliente
     return {"key": d["key"], "nova_senha": nova}
+
+
+@app.post("/set_produto", dependencies=[Depends(exigir_admin)])
+def set_produto(body: ProdutoIn, request: Request):
+    """Define/troca o produto de uma key (ex.: marcar keys antigas)."""
+    d = _achar_ou_404(body.key)
+    keys.update_one({"key": d["key"]}, {"$set": {"produto": norm_produto(body.produto)}})
+    registrar("set_produto", client_ip(request), True, d["key"], detalhe=norm_produto(body.produto) or "(nenhum)")
+    return publico(keys.find_one({"key": d["key"]}))
 
 
 @app.post("/delete_key", dependencies=[Depends(exigir_admin)])
