@@ -32,11 +32,11 @@
   <section class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 mb-6">
     <h2 class="font-semibold text-green-400 mb-3">Gerar nova key</h2>
     <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-      <input id="fNome" placeholder="Nome do cliente" maxlength="80"
+      <input id="fNome" placeholder="Nome do cliente (opcional)" maxlength="80"
              class="bg-black border border-zinc-800 focus:border-green-500 outline-none rounded-lg px-3 py-2">
-      <input id="fUsuario" placeholder="Usuário (login)" maxlength="40" autocomplete="off"
+      <input id="fUsuario" placeholder="Usuário (opcional)" maxlength="40" autocomplete="off"
              class="bg-black border border-zinc-800 focus:border-green-500 outline-none rounded-lg px-3 py-2">
-      <input id="fSenha" placeholder="Senha (mín. 6)" maxlength="72" autocomplete="new-password"
+      <input id="fSenha" placeholder="Senha (opcional, mín. 6)" maxlength="72" autocomplete="new-password"
              class="bg-black border border-zinc-800 focus:border-green-500 outline-none rounded-lg px-3 py-2">
       <select id="fDias" class="bg-black border border-zinc-800 focus:border-green-500 outline-none rounded-lg px-3 py-2">
         <option value="7">7 dias</option>
@@ -154,15 +154,16 @@ const BADGE = {
 };
 function linha(k) {
   const mostrando = reveladas.has(k.key) && senhasConhecidas[k.key];
-  const senhaTxt = mostrando ? senhasConhecidas[k.key] : MASCARA;
+  const semUsuario = !k.cliente_usuario;
+  const senhaTxt = semUsuario ? "—" : (mostrando ? senhasConhecidas[k.key] : MASCARA);
   const btn = "px-2 py-1 rounded border border-zinc-700 hover:border-green-500 hover:text-green-400 text-xs whitespace-nowrap";
   const kk = esc(k.key);
   return `<tr class="border-b border-zinc-900 hover:bg-zinc-900/40">
     <td class="py-2 pr-3 font-mono text-green-300 whitespace-nowrap">${kk}</td>
-    <td class="pr-3">${esc(k.cliente_nome)}</td>
-    <td class="pr-3 font-mono">${esc(k.cliente_usuario)}</td>
+    <td class="pr-3">${esc(k.cliente_nome || "—")}</td>
+    <td class="pr-3 font-mono">${esc(k.cliente_usuario || "—")}</td>
     <td class="pr-3 font-mono whitespace-nowrap">${esc(senhaTxt)}
-      <button data-a="olho" data-k="${kk}" title="Mostrar/ocultar senha" class="ml-1">👁️</button></td>
+      ${semUsuario ? "" : `<button data-a="olho" data-k="${kk}" title="Mostrar/ocultar senha" class="ml-1">👁️</button>`}</td>
     <td class="pr-3 font-mono text-xs text-zinc-400" title="${esc(k.hwid)}">${k.hwid ? esc(k.hwid.slice(0, 10)) + "…" : "—"}</td>
     <td class="pr-3"><span class="px-2 py-0.5 rounded-full border text-xs ${BADGE[k.status] || ""}">${esc(k.status)}</span></td>
     <td class="pr-3 whitespace-nowrap">${k.vitalicio ? "Vitalício" : fmt(k.expira_em)}</td>
@@ -171,7 +172,7 @@ function linha(k) {
       <button data-a="copiar" data-k="${kk}" class="${btn}">Copiar Key</button>
       <button data-a="bloquear" data-k="${kk}" data-b="${k.status === "bloqueado" ? "0" : "1"}" class="${btn}">${k.status === "bloqueado" ? "Desbloquear" : "Bloquear"}</button>
       <button data-a="hwid" data-k="${kk}" class="${btn}">Resetar HWID</button>
-      <button data-a="senha" data-k="${kk}" class="${btn}">Nova senha</button>
+      ${semUsuario ? "" : `<button data-a="senha" data-k="${kk}" class="${btn}">Nova senha</button>`}
       <button data-a="excluir" data-k="${kk}" class="px-2 py-1 rounded border border-red-900 text-red-400 hover:bg-red-500/10 text-xs">Excluir</button>
     </div></td>
   </tr>`;
@@ -214,13 +215,13 @@ $("btnGerar").addEventListener("click", async () => {
   const senha = $("fSenha").value;
   try {
     const k = await api("/create_key", "POST", {
-      cliente_nome: $("fNome").value.trim(),
-      cliente_usuario: $("fUsuario").value.trim(),
-      cliente_senha: senha,
+      cliente_nome: $("fNome").value.trim() || null,
+      cliente_usuario: $("fUsuario").value.trim() || null,
+      cliente_senha: senha || null,
       dias: dias ? parseInt(dias, 10) : null
     });
-    senhasConhecidas[k.key] = senha;
-    $("rKey").textContent = k.key; $("rUsuario").textContent = k.cliente_usuario; $("rSenha").textContent = senha;
+    if (senha) senhasConhecidas[k.key] = senha;
+    $("rKey").textContent = k.key; $("rUsuario").textContent = k.cliente_usuario || "—"; $("rSenha").textContent = senha || "—";
     $("resultadoKey").classList.remove("hidden");
     $("fNome").value = ""; $("fUsuario").value = ""; $("fSenha").value = "";
     await carregar();
