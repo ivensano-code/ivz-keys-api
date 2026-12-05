@@ -240,6 +240,7 @@ def resposta(valido: bool, codigo: str, mensagem: str, doc: Optional[dict] = Non
     if valido and doc:
         exp = aware(doc.get("expira_em"))
         out["data"] = {
+            "key": doc.get("key", ""),
             "cliente": doc.get("cliente_nome", ""),
             "usuario": doc.get("cliente_usuario", ""),
             "vitalicio": exp is None,
@@ -318,6 +319,13 @@ class LoginClienteIn(BaseModel):
     hwid: str = Field(min_length=8, max_length=128)
 
 
+class RegisterIn(BaseModel):
+    usuario: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
+    senha: str = Field(min_length=6, max_length=72)
+    key: str = Field(min_length=1, max_length=64)
+    hwid: str = Field(min_length=8, max_length=128)
+
+
 class AdminLoginIn(BaseModel):
     senha: str = Field(min_length=1, max_length=200)
 
@@ -379,6 +387,59 @@ def login_cliente(body: LoginClienteIn, request: Request):
         registrar("login_cliente", ip, False, usuario=usuario, detalhe="usuário/senha errados")
         return resposta(False, "bad_login", "Usuário ou senha incorretos")
     return liberar_acesso(doc, body.hwid, ip, "login_cliente", usuario)
+
+
+@app.post("/register_cliente")
+def register_cliente(body: RegisterIn, request: Request):
+    """Cliente cria a conta (usuário + senha) usando uma key ainda sem dono."""
+    ip = client_ip(request)
+    limitar("register", ip, 5, 60)
+    usuario = body.usuario.strip().lower()
+    key = body.key.strip().upper()
+    hwid = body.hwid.strip()
+
+    doc = keys.find_one({"key": key})
+    if not doc:
+        registrar("register", ip, False, key, usuario, "key inexistente")
+        return resposta(False, "invalid", "Key inválida")
+    st = status_efetivo(doc)
+    if st == "bloqueado":
+        registrar("register", ip, False, key, usuario, "bloqueada")
+        return resposta(False, "blocked", "Key bloqueada")
+    if st == "expirado":
+        registrar("register", ip, False, key, usuario, "expirada")
+        return resposta(False, "expired", "Key expirada")
+    if doc.get("cliente_usuario"):
+        registrar("register", ip, False, key, usuario, "key já registrada")
+        return resposta(False, "key_registered", "Essa key já foi registrada. Use Entrar.")
+    if doc.get("hwid") and doc["hwid"] != hwid:
+        registrar("register", ip, False, key, usuario, "hwid diferente")
+        return resposta(False, "hwid_mismatch", "Key já usada em outro PC")
+    if keys.find_one({"cliente_usuario": usuario}, {"_id": 1}):
+        registrar("register", ip, False, key, usuario, "usuário já existe")
+        return resposta(False, "user_taken", "Esse usuário já existe. Escolha outro.")
+
+    campos = {
+        "cliente_usuario": usuario,
+        "cliente_senha_hash": hash_senha(body.senha),
+        "hwid": hwid,
+        "ultimo_login": agora(),
+        "ip_ultimo_login": ip,
+    }
+    if not (doc.get("cliente_nome") or "").strip():
+        campos["cliente_nome"] = body.usuario.strip()
+    try:
+        # só grava se a key continua sem dono (evita 2 registros ao mesmo tempo)
+        r = keys.update_one({"key": key, "cliente_usuario": {"$in": [None, ""]}}, {"$set": campos})
+    except DuplicateKeyError:
+        registrar("register", ip, False, key, usuario, "usuário já existe")
+        return resposta(False, "user_taken", "Esse usuário já existe. Escolha outro.")
+    if r.matched_count == 0:
+        registrar("register", ip, False, key, usuario, "key já registrada")
+        return resposta(False, "key_registered", "Essa key já foi registrada. Use Entrar.")
+
+    registrar("register", ip, True, key, usuario)
+    return resposta(True, "ok", "Conta criada! Agora é só entrar.", keys.find_one({"key": key}))
 
 
 # ----------------------------------------------------------------------
