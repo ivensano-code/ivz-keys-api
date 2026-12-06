@@ -184,7 +184,7 @@
       <details><summary>Quanto tempo demora para receber?</summary><p>Na hora. Assim que o PIX é confirmado, o acesso aparece na tela.</p></details>
       <details><summary>Posso usar em outro computador?</summary><p>A licença fica presa ao PC onde você fez o primeiro login. Se trocar de PC, chame o suporte no Discord.</p></details>
       <details><summary>Esqueci minha senha. E agora?</summary><p>Chame o suporte no Discord. A loja libera a criação de uma senha nova e o app pede para você criar na próxima vez que abrir.</p></details>
-      <details><summary>Como falo com o suporte?</summary><p>Pelo nosso Discord: é só abrir um ticket.</p></details>
+      <details><summary>Como falo com o suporte?</summary><p>Pelo nosso <a href="https://discord.gg/S6QPSr87yB" target="_blank" rel="noopener" style="color:var(--roxo2)">Discord</a>: é só abrir um ticket.</p></details>
     </div>
   </div>
 </section>
@@ -193,7 +193,7 @@
   <div class="wrap">
     <img src="img/logo.png" alt="IVZ STORE">
     <span>© 2026 IVZ STORE · Todos os direitos reservados</span>
-    <a href="#" id="linkDiscord" class="btn">Discord</a>
+    <a href="https://discord.gg/S6QPSr87yB" id="linkDiscord" class="btn" target="_blank" rel="noopener">Discord</a>
   </div>
 </footer>
 
@@ -228,7 +228,7 @@
       <div class="resumo">Guarde seus dados de acesso:</div>
       <label>Usuário</label><input id="fimUsuario" readonly>
       <label>Senha</label><input id="fimSenha" readonly>
-      <a class="btn cheio" id="fimDownload" href="#">Baixar o app</a>
+      <a class="btn cheio" id="fimDownload" href="#" target="_blank" rel="noopener">Baixar o app</a>
     </div>
   </div>
 </div>
@@ -237,7 +237,7 @@
 /* ======= CONFIGURAÇÃO (o Claude edita aqui) ======= */
 // aberto pelo arquivo (file://) = modo de demonstração; no ar = conversa com a API
 const API = location.protocol === "file:" ? "" : "/loja/api";
-const DISCORD = "#";          // link do Discord da loja
+const DISCORD = "https://discord.gg/S6QPSr87yB";   // link do Discord da loja
 
 const APPS = [
   {id:"clip",      nome:"IVZ CLIP",       icone:"🎬", tag:"Gravação",   preco:50, desc:"Grava a tela e o jogo e salva os últimos momentos em clipe com um atalho.", itens:["Clipe dos últimos momentos com um atalho","Escolha a qualidade e a duração","Grava o áudio do jogo"]},
