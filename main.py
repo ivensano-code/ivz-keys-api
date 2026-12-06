@@ -259,6 +259,7 @@ def publico(d: dict) -> dict:
         "vitalicio": exp is None,
         "ultimo_login": iso(d.get("ultimo_login")),
         "ip_ultimo_login": d.get("ip_ultimo_login") or "",
+        "trocar_senha": bool(d.get("trocar_senha")),   # admin pediu para o cliente criar uma senha nova
     }
 
 
@@ -416,6 +417,16 @@ class BlockIn(KeyIn):
     bloquear: bool = True  # False = desbloquear
 
 
+class StatusClienteIn(BaseModel):
+    usuario: str = Field(min_length=1, max_length=40)
+    hwid: str = Field(min_length=8, max_length=128)
+    produto: Optional[str] = Field(default=None, max_length=40)
+
+
+class TrocarSenhaClienteIn(StatusClienteIn):
+    nova_senha: str = Field(min_length=6, max_length=72)
+
+
 class ResetSenhaIn(KeyIn):
     nova_senha: Optional[str] = Field(default=None, min_length=6, max_length=72)  # vazio = gera uma aleatória
 
@@ -440,6 +451,54 @@ def validate(body: ValidateIn, request: Request):
     return liberar_acesso(doc, body.hwid, ip, "validate", produto=body.produto or "")
 
 
+def troca_pendente(doc: Optional[dict], hwid: str, produto: str) -> bool:
+    """
+    O admin pediu para este cliente criar uma senha nova (botão "Alterar senha" do gerador).
+    Só vale no PC do próprio cliente (mesmo HWID da key) ou se o HWID foi resetado junto,
+    e só no produto certo e com a key ativa.
+    """
+    if not doc or not doc.get("trocar_senha") or not doc.get("cliente_usuario"):
+        return False
+    if status_efetivo(doc) != "ativo":
+        return False
+    atual = norm_produto(doc.get("produto"))
+    if atual and norm_produto(produto) and atual != norm_produto(produto):
+        return False
+    h = (doc.get("hwid") or "").strip()
+    return not h or h == hwid.strip()
+
+
+@app.post("/status_cliente")
+def status_cliente(body: StatusClienteIn, request: Request):
+    """O app pergunta ao abrir: este cliente precisa criar uma senha nova?"""
+    ip = client_ip(request)
+    limitar("status_ip", ip, 20, 60)
+    usuario = body.usuario.strip().lower()
+    doc = achar_por_usuario(usuario, body.produto or "")
+    return {"trocar_senha": troca_pendente(doc, body.hwid, body.produto or "")}
+
+
+@app.post("/trocar_senha_cliente")
+def trocar_senha_cliente(body: TrocarSenhaClienteIn, request: Request):
+    """O cliente cria a senha nova (só quando o admin pediu). Já devolve o acesso liberado."""
+    ip = client_ip(request)
+    limitar("trocar_ip", ip, 5, 60)
+    usuario = body.usuario.strip().lower()
+    limitar("trocar_user", usuario, 5, 300)
+    doc = achar_por_usuario(usuario, body.produto or "")
+    if not troca_pendente(doc, body.hwid, body.produto or ""):
+        registrar("trocar_senha", ip, False, doc["key"] if doc else "", usuario, "sem troca pendente")
+        return resposta(False, "no_change_pending", "Não há troca de senha pendente para esta conta.")
+    novo_hash = hash_senha(body.nova_senha)
+    # grava só se a troca ainda está pendente (evita duas trocas ao mesmo tempo)
+    r = keys.update_one({"key": doc["key"], "trocar_senha": True},
+                        {"$set": {"cliente_senha_hash": novo_hash}, "$unset": {"trocar_senha": ""}})
+    if r.matched_count == 0:
+        return resposta(False, "no_change_pending", "Não há troca de senha pendente para esta conta.")
+    registrar("trocar_senha", ip, True, doc["key"], usuario)
+    return liberar_acesso(keys.find_one({"key": doc["key"]}), body.hwid, ip, "login_cliente", usuario, body.produto or "")
+
+
 @app.post("/login_cliente")
 def login_cliente(body: LoginClienteIn, request: Request):
     ip = client_ip(request)
@@ -447,6 +506,10 @@ def login_cliente(body: LoginClienteIn, request: Request):
     limitar("login_ip", ip, 10, 60)
     limitar("login_user", usuario, 8, 300)  # trava força bruta contra um usuário específico
     doc = achar_por_usuario(usuario, body.produto or "")
+    if troca_pendente(doc, body.hwid, body.produto or ""):
+        # o admin pediu senha nova: o app abre a tela "Crie sua nova senha" (a senha antiga não vale mais)
+        registrar("login_cliente", ip, False, doc["key"], usuario, "troca de senha pendente")
+        return resposta(False, "must_change_password", "Crie uma nova senha para continuar.")
     if not confere_senha(body.senha, doc.get("cliente_senha_hash") if doc else None):
         registrar("login_cliente", ip, False, usuario=usuario, detalhe="usuário/senha errados")
         return resposta(False, "bad_login", "Usuário ou senha incorretos")
@@ -642,6 +705,25 @@ def reset_senha(body: ResetSenhaIn, request: Request):
     registrar("reset_senha", client_ip(request), True, d["key"])
     # a senha em texto puro é devolvida UMA vez, só aqui, para você passar ao cliente
     return {"key": d["key"], "nova_senha": nova}
+
+
+@app.post("/exigir_troca_senha", dependencies=[Depends(exigir_admin)])
+def exigir_troca_senha(body: KeyIn, request: Request):
+    """Botão "Alterar senha" do gerador: na próxima vez que abrir o app, o cliente cria uma senha nova."""
+    d = _achar_ou_404(body.key)
+    if not d.get("cliente_usuario"):
+        raise HTTPException(400, "Essa key ainda não tem usuário vinculado.")
+    keys.update_one({"key": d["key"]}, {"$set": {"trocar_senha": True}})
+    registrar("exigir_troca_senha", client_ip(request), True, d["key"])
+    return publico(keys.find_one({"key": d["key"]}))
+
+
+@app.post("/cancelar_troca_senha", dependencies=[Depends(exigir_admin)])
+def cancelar_troca_senha(body: KeyIn, request: Request):
+    d = _achar_ou_404(body.key)
+    keys.update_one({"key": d["key"]}, {"$unset": {"trocar_senha": ""}})
+    registrar("cancelar_troca_senha", client_ip(request), True, d["key"])
+    return publico(keys.find_one({"key": d["key"]}))
 
 
 @app.post("/set_produto", dependencies=[Depends(exigir_admin)])
