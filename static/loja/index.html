@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IVZ STORE · Apps para PC e FiveM</title>
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07050c; --bg2:#0e0a18; --card:#120d1f; --line:#2a1f45;
+    --roxo:#a855f7; --roxo2:#c084fc; --neon:#b44cff;
+    --txt:#ece6f8; --sub:#a59bbd;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--txt);font-family:'Rajdhani',system-ui,sans-serif;font-size:18px;line-height:1.5;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+  /* fundo com brilho roxo */
+  body::before{content:"";position:fixed;inset:0;z-index:-1;
+    background:radial-gradient(ellipse 60% 45% at 50% 0%,rgba(168,85,247,.22),transparent 70%),
+               radial-gradient(ellipse 40% 40% at 100% 100%,rgba(124,58,237,.12),transparent 70%),
+               linear-gradient(rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px,
+               linear-gradient(90deg,rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px,var(--bg)}
+
+  /* topo */
+  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:rgba(7,5,12,.75);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
+  .marca{display:flex;align-items:center;gap:12px}
+  .marca img{height:46px;filter:drop-shadow(0 0 10px rgba(180,76,255,.55))}
+  nav{display:flex;gap:28px;font-weight:600;font-size:17px}
+  nav a{color:var(--sub);transition:.2s}
+  nav a:hover{color:var(--roxo2);text-shadow:0 0 12px var(--neon)}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:'Orbitron',sans-serif;font-weight:600;font-size:14px;letter-spacing:.08em;text-transform:uppercase;
+    padding:14px 26px;border-radius:10px;border:1px solid var(--roxo);color:#fff;cursor:pointer;transition:.2s;background:transparent}
+  .btn.cheio{background:linear-gradient(135deg,#9333ea,#7c3aed);box-shadow:0 0 22px rgba(168,85,247,.55),inset 0 0 0 1px rgba(255,255,255,.08)}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 0 32px rgba(180,76,255,.8)}
+
+  /* capa */
+  .capa{text-align:center;padding:72px 0 56px}
+  .capa img{width:min(460px,86vw);filter:drop-shadow(0 0 28px rgba(180,76,255,.5));animation:flutua 5s ease-in-out infinite}
+  @keyframes flutua{50%{transform:translateY(-10px)}}
+  .capa h1{font-family:'Orbitron',sans-serif;font-weight:800;font-size:clamp(26px,4vw,44px);margin:26px 0 10px;letter-spacing:.02em}
+  .capa h1 span{color:var(--roxo2);text-shadow:0 0 18px var(--neon)}
+  .capa p{color:var(--sub);font-size:20px;max-width:620px;margin:0 auto 30px}
+  .capa .acoes{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+
+  .selos{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;margin-top:46px;color:var(--sub);font-weight:600}
+  .selos div{display:flex;align-items:center;gap:8px}
+  .selos b{color:var(--roxo2)}
+
+  /* seções */
+  section{padding:64px 0}
+  .titulo{text-align:center;margin-bottom:40px}
+  .titulo h2{font-family:'Orbitron',sans-serif;font-size:clamp(22px,3vw,32px);letter-spacing:.04em}
+  .titulo h2::after{content:"";display:block;width:70px;height:3px;margin:14px auto 0;background:var(--roxo);box-shadow:0 0 14px var(--neon);border-radius:3px}
+  .titulo p{color:var(--sub);margin-top:12px}
+
+  /* produtos */
+  .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px}
+  .card{position:relative;background:linear-gradient(180deg,var(--card),#0b0814);border:1px solid var(--line);border-radius:16px;padding:26px;display:flex;flex-direction:column;transition:.25s;overflow:hidden}
+  .card::before{content:"";position:absolute;inset:0;border-radius:16px;padding:1px;background:linear-gradient(140deg,var(--roxo),transparent 45%,transparent 60%,#7c3aed);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:.25s}
+  .card:hover{transform:translateY(-6px);box-shadow:0 14px 40px rgba(124,58,237,.28)}
+  .card:hover::before{opacity:1}
+  .card .icone{width:54px;height:54px;border-radius:12px;display:grid;place-items:center;font-size:26px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.35);box-shadow:0 0 18px rgba(168,85,247,.25);margin-bottom:18px}
+  .card h3{font-family:'Orbitron',sans-serif;font-size:19px;letter-spacing:.03em}
+  .card .tag{display:inline-block;font-size:13px;font-weight:700;color:var(--roxo2);background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.3);padding:2px 10px;border-radius:99px;margin:8px 0 12px;width:fit-content}
+  .card p{color:var(--sub);flex:1}
+  .card ul{list-style:none;margin:14px 0 20px;color:var(--txt);font-size:16px}
+  .card li{padding-left:22px;position:relative;margin:4px 0}
+  .card li::before{content:"✦";position:absolute;left:0;color:var(--roxo)}
+  .preco{display:flex;align-items:baseline;gap:8px;margin-bottom:16px}
+  .preco b{font-family:'Orbitron',sans-serif;font-size:28px;color:#fff;text-shadow:0 0 14px rgba(180,76,255,.6)}
+  .preco small{color:var(--sub)}
+  .card .btn{width:100%}
+
+  /* como funciona */
+  .passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;counter-reset:p}
+  .passo{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:24px;counter-increment:p}
+  .passo::before{content:counter(p);font-family:'Orbitron',sans-serif;font-weight:800;font-size:30px;color:var(--roxo2);text-shadow:0 0 14px var(--neon);display:block;margin-bottom:8px}
+  .passo h4{font-size:20px;margin-bottom:6px}
+  .passo p{color:var(--sub);font-size:16px}
+
+  /* perguntas */
+  .faq{max-width:780px;margin:0 auto}
+  details{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;padding:18px 22px}
+  details[open]{border-color:rgba(168,85,247,.5)}
+  summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between}
+  summary::after{content:"+";color:var(--roxo2);font-size:24px;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{color:var(--sub);margin-top:10px}
+
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--sub);font-size:16px}
+  footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  footer img{height:40px;opacity:.9}
+
+  /* janela de compra */
+  .fundo{position:fixed;inset:0;background:rgba(3,2,6,.8);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .fundo.aberto{display:flex}
+  .janela{background:var(--card);border:1px solid rgba(168,85,247,.5);border-radius:18px;padding:30px;width:min(440px,100%);box-shadow:0 0 60px rgba(124,58,237,.4);position:relative}
+  .janela h3{font-family:'Orbitron',sans-serif;font-size:20px;margin-bottom:4px}
+  .janela .resumo{color:var(--sub);margin-bottom:20px}
+  .janela .resumo b{color:var(--roxo2)}
+  .fechar{position:absolute;top:14px;right:16px;background:none;border:0;color:var(--sub);font-size:26px;cursor:pointer}
+  label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
+  input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0a0712;color:var(--txt);font:inherit;font-size:17px;outline:none}
+  input:focus{border-color:var(--roxo);box-shadow:0 0 0 3px rgba(168,85,247,.2)}
+  .dica{font-size:14px;color:var(--sub);margin-top:4px}
+  .janela .btn{width:100%;margin-top:22px}
+  .pix{text-align:center}
+  .pix .qr{width:220px;height:220px;margin:16px auto;border-radius:12px;background:#fff;display:grid;place-items:center;color:#555;font-size:15px;padding:16px}
+  .pix .qr img{width:100%;height:100%}
+  .copia{display:flex;gap:8px;margin-top:8px}
+  .copia input{font-size:13px}
+  .copia button{flex:none;padding:0 14px}
+  .aguardando{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--roxo2);margin-top:16px;font-weight:600}
+  .roda{width:16px;height:16px;border:2px solid var(--roxo);border-top-color:transparent;border-radius:50%;animation:gira 1s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .erro{color:#f87171;font-size:15px;margin-top:10px;min-height:1em}
+
+  @media(max-width:720px){nav{display:none}.capa{padding-top:40px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a href="#" class="marca"><img src="img/logo.png" alt="IVZ STORE"></a>
+    <nav>
+      <a href="#apps">Apps</a>
+      <a href="#como">Como funciona</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <a href="#apps" class="btn cheio">Comprar</a>
+  </div>
+</header>
+
+<div class="capa wrap">
+  <img src="img/logo.png" alt="IVZ STORE">
+  <h1>Apps para <span>PC</span> e <span>FiveM</span></h1>
+  <p>Mais FPS, menos travamento e ferramentas feitas para quem joga. Pague no PIX e receba seu acesso na hora.</p>
+  <div class="acoes">
+    <a href="#apps" class="btn cheio">Ver os apps</a>
+    <a href="#como" class="btn">Como funciona</a>
+  </div>
+  <div class="selos">
+    <div>⚡ Entrega <b>automática</b></div>
+    <div>🔒 Licença <b>presa ao seu PC</b></div>
+    <div>💜 Suporte no <b>Discord</b></div>
+  </div>
+</div>
+
+<section id="apps">
+  <div class="wrap">
+    <div class="titulo">
+      <h2>NOSSOS APPS</h2>
+      <p>Escolha o seu e comece a usar em poucos minutos.</p>
+    </div>
+    <div class="grade" id="grade"></div>
+  </div>
+</section>
+
+<section id="como">
+  <div class="wrap">
+    <div class="titulo"><h2>COMO FUNCIONA</h2></div>
+    <div class="passos">
+      <div class="passo"><h4>Escolha o app</h4><p>Clique em Comprar no app que você quer.</p></div>
+      <div class="passo"><h4>Pague no PIX</h4><p>Escaneie o QR Code ou copie o código PIX no app do seu banco.</p></div>
+      <div class="passo"><h4>Receba o acesso</h4><p>Assim que o pagamento cair, seu usuário, sua senha e o link de download aparecem na tela.</p></div>
+      <div class="passo"><h4>Entre e jogue</h4><p>Instale, faça login e pronto. O acesso fica preso ao seu PC.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="duvidas">
+  <div class="wrap">
+    <div class="titulo"><h2>DÚVIDAS</h2></div>
+    <div class="faq">
+      <details><summary>Quanto tempo demora para receber?</summary><p>Na hora. Assim que o PIX é confirmado, o acesso aparece na tela.</p></details>
+      <details><summary>Posso usar em outro computador?</summary><p>A licença fica presa ao PC onde você fez o primeiro login. Se trocar de PC, chame o suporte no Discord.</p></details>
+      <details><summary>Esqueci minha senha. E agora?</summary><p>Chame o suporte no Discord. A loja libera a criação de uma senha nova e o app pede para você criar na próxima vez que abrir.</p></details>
+      <details><summary>Como falo com o suporte?</summary><p>Pelo nosso Discord: é só abrir um ticket.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="img/logo.png" alt="IVZ STORE">
+    <span>© 2026 IVZ STORE · Todos os direitos reservados</span>
+    <a href="#" id="linkDiscord" class="btn">Discord</a>
+  </div>
+</footer>
+
+<!-- janela de compra -->
+<div class="fundo" id="fundo">
+  <div class="janela">
+    <button class="fechar" onclick="fecharCompra()" aria-label="Fechar">×</button>
+
+    <div id="etapaDados">
+      <h3>Finalizar compra</h3>
+      <div class="resumo"><span id="nomeApp"></span> · <b id="precoApp"></b></div>
+      <label for="usuario">Escolha seu usuário</label>
+      <input id="usuario" maxlength="20" autocomplete="off" placeholder="ex: joao123">
+      <div class="dica">Use esse usuário para entrar no app.</div>
+      <label for="email">Seu e-mail</label>
+      <input id="email" type="email" placeholder="voce@email.com">
+      <div class="dica">Para enviar o comprovante e o acesso.</div>
+      <div class="erro" id="erro"></div>
+      <button class="btn cheio" onclick="gerarPix()">Gerar PIX</button>
+    </div>
+
+    <div id="etapaPix" class="pix" hidden>
+      <h3>Pague com PIX</h3>
+      <div class="resumo"><span id="nomeApp2"></span> · <b id="precoApp2"></b></div>
+      <div class="qr" id="qr">QR Code do PIX</div>
+      <div class="copia"><input id="codigoPix" readonly><button class="btn" onclick="copiarPix()">Copiar</button></div>
+      <div class="aguardando"><div class="roda"></div>Aguardando pagamento…</div>
+    </div>
+
+    <div id="etapaPronto" hidden>
+      <h3>✔ Pagamento confirmado!</h3>
+      <div class="resumo">Guarde seus dados de acesso:</div>
+      <label>Usuário</label><input id="fimUsuario" readonly>
+      <label>Senha</label><input id="fimSenha" readonly>
+      <a class="btn cheio" id="fimDownload" href="#">Baixar o app</a>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ======= CONFIGURAÇÃO (o Claude edita aqui) ======= */
+// aberto pelo arquivo (file://) = modo de demonstração; no ar = conversa com a API
+const API = location.protocol === "file:" ? "" : "/loja/api";
+const DISCORD = "#";          // link do Discord da loja
+
+const APPS = [
+  {id:"clip",      nome:"IVZ CLIP",       icone:"🎬", tag:"Gravação",   preco:50, desc:"Grava a tela e o jogo e salva os últimos momentos em clipe com um atalho.", itens:["Clipe dos últimos momentos com um atalho","Escolha a qualidade e a duração","Grava o áudio do jogo"]},
+  {id:"reduct",    nome:"IVZ REDUCT",     icone:"⚡", tag:"Memória RAM", preco:50, desc:"Mostra o uso de RAM em tempo real e limpa a memória sozinho quando passa do limite.", itens:["Uso de RAM ao vivo","Limpeza automática no limite que você escolhe","Fica quietinho na bandeja do Windows"]},
+  {id:"storage",   nome:"IVZ STORAGE",    icone:"💾", tag:"Limpeza",    preco:50, desc:"Analisa seus discos e mostra o que está ocupando espaço.", itens:["Acha arquivos grandes","Acha arquivos duplicados","Limpeza inteligente"]},
+  {id:"vozia",     nome:"IVZ VOZ IA",     icone:"🎙️", tag:"Voz",        preco:50, desc:"Muda a sua voz em tempo real no microfone, para o Discord ou o jogo.", itens:["Vozes: Homem grave, Mulher e Criança","Calibração e redução de ruído","Precisa do VB-CABLE (gratuito)"]},
+  {id:"crosshair", nome:"IVZ CROSSHAIR",  icone:"🎯", tag:"Mira",       preco:50, desc:"Coloca uma mira personalizada por cima do jogo.", itens:["Mira do seu jeito","Funciona por cima do jogo","Liga e desliga no F8"]},
+  {id:"fivemfix",  nome:"IVZ FIVEM FIX",  icone:"🔧", tag:"FiveM",      preco:50, desc:"Limpa o cache e os temporários do FiveM sem apagar o GTA nem suas configurações.", itens:["Limpa cache e temporários","Não mexe no GTA nem nas configurações","Fecha processos travados"]},
+];
+/* ================================================= */
+
+const reais = v => v ? v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ --,--";
+document.getElementById("linkDiscord").href = DISCORD;
+
+function desenharApps(){
+document.getElementById("grade").innerHTML = APPS.map(a => `
+  <div class="card">
+    <div class="icone">${a.icone}</div>
+    <h3>${a.nome}</h3>
+    <span class="tag">${a.tag}</span>
+    <p>${a.desc}</p>
+    <ul>${a.itens.map(i=>`<li>${i}</li>`).join("")}</ul>
+    <div class="preco"><b>${reais(a.preco)}</b><small>pagamento único</small></div>
+    <button class="btn cheio" onclick="abrirCompra('${a.id}')">Comprar</button>
+  </div>`).join("");
+}
+desenharApps();
+// os preços de verdade vêm da API (o navegador nunca decide o preço)
+if(API) fetch(API + "/catalogo").then(r => r.json()).then(c => {
+  APPS.forEach(a => { if(c.apps[a.id]) a.preco = c.apps[a.id].preco; });
+  desenharApps();
+}).catch(()=>{});
+
+let atual = null, verificador = null;
+const $ = id => document.getElementById(id);
+const etapa = n => ["etapaDados","etapaPix","etapaPronto"].forEach(e => $(e).hidden = e !== n);
+
+function abrirCompra(id){
+  atual = APPS.find(a => a.id === id);
+  $("nomeApp").textContent = $("nomeApp2").textContent = atual.nome;
+  $("precoApp").textContent = $("precoApp2").textContent = reais(atual.preco);
+  $("erro").textContent = "";
+  etapa("etapaDados");
+  $("fundo").classList.add("aberto");
+}
+function fecharCompra(){ $("fundo").classList.remove("aberto"); clearInterval(verificador); }
+
+async function gerarPix(){
+  const usuario = $("usuario").value.trim(), email = $("email").value.trim();
+  if(!/^[a-zA-Z0-9_.-]{3,20}$/.test(usuario)) return $("erro").textContent = "Usuário: de 3 a 20 letras ou números, sem espaço.";
+  if(!/^\S+@\S+\.\S+$/.test(email)) return $("erro").textContent = "Digite um e-mail válido.";
+  $("erro").textContent = "";
+
+  if(!API){ // demonstração
+    $("codigoPix").value = "00020126...DEMONSTRACAO";
+    etapa("etapaPix");
+    verificador = setTimeout(() => mostrarPronto({usuario, senha:"(gerada na compra)", download:"#"}), 4000);
+    return;
+  }
+  try{
+    const r = await fetch(API + "/criar_pagamento", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({produto: atual.id, usuario, email})});
+    const d = await r.json();
+    if(!r.ok) return $("erro").textContent = (typeof d.detail === "string" && d.detail) || "Não foi possível gerar o PIX.";
+    $("qr").innerHTML = d.qr_base64 ? `<img alt="QR Code PIX" src="data:image/png;base64,${d.qr_base64}">` : "Use o PIX copia e cola abaixo";
+    $("codigoPix").value = d.copia_cola;
+    etapa("etapaPix");
+    verificador = setInterval(async () => {
+      try{
+        const s = await (await fetch(API + "/status/" + encodeURIComponent(d.id))).json();
+        if(s.pago){ clearInterval(verificador); mostrarPronto(s); }
+        else if(s.status === "cancelado"){ clearInterval(verificador); etapa("etapaDados"); $("erro").textContent = "O PIX expirou ou foi cancelado. Gere outro."; }
+      }catch(e){}
+    }, 4000);
+  }catch(e){ $("erro").textContent = "Sem conexão com a loja. Tente de novo."; }
+}
+function mostrarPronto(s){
+  $("fimUsuario").value = s.usuario; $("fimSenha").value = s.senha;
+  if(s.download){ $("fimDownload").href = s.download; $("fimDownload").textContent = "Baixar o app"; }
+  else { $("fimDownload").href = DISCORD; $("fimDownload").textContent = "Pegar o download no Discord"; }
+  etapa("etapaPronto");
+}
+function copiarPix(){ navigator.clipboard.writeText($("codigoPix").value); }
+$("fundo").addEventListener("click", e => { if(e.target.id === "fundo") fecharCompra(); });
+</script>
+</body>
+</html>

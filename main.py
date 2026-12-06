@@ -43,6 +43,11 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o
 TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"
 DEBUG = os.getenv("DEBUG", "0") == "1"
 
+# Loja (site com PIX do Mercado Pago). Sem MP_ACCESS_TOKEN a loja mostra os apps mas não vende.
+MP_ACCESS_TOKEN = os.getenv("MP_ACCESS_TOKEN", "").strip()
+# Endereço público desta API (o Mercado Pago avisa os pagamentos em BASE_URL/loja/webhook)
+BASE_URL = os.getenv("BASE_URL", "https://ivz-keys-api.onrender.com").rstrip("/")
+
 if not MONGO_URI:
     raise RuntimeError("Defina a variável de ambiente MONGO_URI (veja o .env.example).")
 if len(ADMIN_PASSWORD) < 8:
@@ -62,6 +67,7 @@ mongo = MongoClient(MONGO_URI, tz_aware=True, serverSelectionTimeoutMS=8000)
 db = mongo[DB_NAME]
 keys = db["keys"]
 logs = db["logs"]
+pedidos = db["pedidos"]   # vendas feitas pelo site (loja)
 
 
 @asynccontextmanager
@@ -77,6 +83,7 @@ async def lifespan(app: FastAPI):
                           name="cliente_usuario_produto_1",
                           partialFilterExpression={"cliente_usuario": {"$type": "string"}})
         logs.create_index([("ts", ASCENDING)], expireAfterSeconds=90 * 24 * 3600)  # logs somem em 90 dias
+        pedidos.create_index([("mp_id", ASCENDING)])
         log.info("MongoDB conectado e índices OK.")
     except PyMongoError as e:
         log.error("Não consegui falar com o MongoDB: %s", e)
@@ -741,3 +748,196 @@ def delete_key(body: KeyIn, request: Request):
     keys.delete_one({"key": d["key"]})
     registrar("delete_key", client_ip(request), True, d["key"])
     return {"deleted": True}
+
+
+# ----------------------------------------------------------------------
+# LOJA (site com pagamento PIX pelo Mercado Pago)
+#   O site fica em /loja. O cliente escolhe o app, paga o PIX e, quando o
+#   Mercado Pago confirma, a API cria sozinha a conta (usuário + senha) dele.
+#   Preço e produto vêm SEMPRE daqui (nunca do navegador).
+# ----------------------------------------------------------------------
+import json
+import urllib.error
+import urllib.request
+
+from fastapi.staticfiles import StaticFiles
+
+# id usado no site -> produto (igual ao que o app manda no login), preço e download
+CATALOGO = {
+    "clip":      {"produto": "IVZ CLIP",      "preco": 50.00, "download": os.getenv("DOWNLOAD_CLIP", "")},
+    "reduct":    {"produto": "IVZ REDUCT",    "preco": 50.00, "download": os.getenv("DOWNLOAD_REDUCT", "")},
+    "storage":   {"produto": "IVZ STORAGE",   "preco": 50.00, "download": os.getenv("DOWNLOAD_STORAGE", "")},
+    "vozia":     {"produto": "IVZ VOZ IA",    "preco": 50.00, "download": os.getenv("DOWNLOAD_VOZIA", "")},
+    "crosshair": {"produto": "IVZ CROSSHAIR", "preco": 50.00, "download": os.getenv("DOWNLOAD_CROSSHAIR", "")},
+    "fivemfix":  {"produto": "IVZ FIVEM FIX", "preco": 50.00, "download": os.getenv("DOWNLOAD_FIVEMFIX", "")},
+}
+MP_API = "https://api.mercadopago.com"
+SENHA_VISIVEL_HORAS = 24   # depois disso a senha some do pedido (só fica o hash na key)
+
+
+class CriarPagamentoIn(BaseModel):
+    produto: str = Field(min_length=1, max_length=20)
+    usuario: str = Field(min_length=3, max_length=20)
+    email: str = Field(min_length=5, max_length=120)
+
+
+def mercado_pago(metodo: str, caminho: str, corpo: Optional[dict] = None, idem: str = "") -> dict:
+    """Chama a API do Mercado Pago. Levanta HTTPException 502 se der erro."""
+    dados = json.dumps(corpo).encode() if corpo is not None else None
+    req = urllib.request.Request(MP_API + caminho, data=dados, method=metodo)
+    req.add_header("Authorization", "Bearer " + MP_ACCESS_TOKEN)
+    req.add_header("Content-Type", "application/json")
+    if idem:
+        req.add_header("X-Idempotency-Key", idem)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        log.error("Mercado Pago %s %s -> %s %s", metodo, caminho, e.code, e.read()[:300])
+    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        log.error("Mercado Pago %s %s -> %s", metodo, caminho, e)
+    raise HTTPException(502, "O Mercado Pago não respondeu. Tente de novo em instantes.")
+
+
+def usuario_livre(usuario: str, produto: str) -> bool:
+    return keys.find_one({"cliente_usuario": usuario, "produto": produto}, {"_id": 1}) is None
+
+
+def entregar(pedido: dict) -> dict:
+    """Pagamento aprovado: cria a conta do cliente. Seguro contra entrega dupla."""
+    p = pedidos.find_one_and_update({"_id": pedido["_id"], "status": "pendente"},
+                                    {"$set": {"status": "entregando"}},
+                                    return_document=ReturnDocument.AFTER)
+    if not p:
+        return pedidos.find_one({"_id": pedido["_id"]}) or pedido   # outra chamada já entregou
+    produto = p["produto"]
+    senha = gerar_senha(10)
+    usuario = p["usuario"]
+    for tentativa in range(8):
+        if tentativa or not usuario_livre(usuario, produto):
+            # alguém pegou o nome enquanto o PIX era pago: acrescenta números
+            usuario = (p["usuario"][:16] + str(secrets.randbelow(9000) + 1000))
+            if not usuario_livre(usuario, produto):
+                continue
+        doc = _novo_doc(None, nome=(usuario + " (" + p["email"] + ")")[:80],
+                        usuario=usuario, senha=senha, produto=produto)
+        doc.update({"key": gerar_key(), "email": p["email"], "origem": "site", "pedido": p["_id"]})
+        try:
+            keys.insert_one(doc)
+        except DuplicateKeyError:
+            continue
+        pedidos.update_one({"_id": p["_id"]}, {"$set": {
+            "status": "pago", "pago_em": agora(), "key": doc["key"],
+            "usuario_final": usuario, "senha": senha}})
+        registrar("loja_entrega", "-", True, doc["key"], usuario, produto)
+        return pedidos.find_one({"_id": p["_id"]})
+    pedidos.update_one({"_id": p["_id"]}, {"$set": {"status": "erro_entrega"}})
+    registrar("loja_entrega", "-", False, usuario=p["usuario"], detalhe="não consegui criar a conta")
+    return pedidos.find_one({"_id": p["_id"]})
+
+
+def conferir_pagamento(pedido: dict) -> dict:
+    """Pergunta ao Mercado Pago como está o PIX deste pedido e entrega se foi pago."""
+    if pedido.get("status") != "pendente":
+        return pedido
+    pg = mercado_pago("GET", "/v1/payments/%s" % pedido["mp_id"])
+    pedidos.update_one({"_id": pedido["_id"]}, {"$set": {"conferido_em": agora(), "mp_status": pg.get("status")}})
+    aprovado = (pg.get("status") == "approved"
+                and pg.get("external_reference") == pedido["_id"]
+                and abs(float(pg.get("transaction_amount") or 0) - pedido["valor"]) < 0.01)
+    if aprovado:
+        return entregar(pedido)
+    if pg.get("status") in ("cancelled", "rejected", "refunded", "charged_back"):
+        pedidos.update_one({"_id": pedido["_id"], "status": "pendente"}, {"$set": {"status": "cancelado"}})
+    return pedidos.find_one({"_id": pedido["_id"]}) or pedido
+
+
+@app.get("/loja/api/catalogo")
+def loja_catalogo():
+    return {"vendendo": bool(MP_ACCESS_TOKEN),
+            "apps": {k: {"produto": v["produto"], "preco": v["preco"]} for k, v in CATALOGO.items()}}
+
+
+@app.post("/loja/api/criar_pagamento")
+def loja_criar_pagamento(body: CriarPagamentoIn, request: Request):
+    ip = client_ip(request)
+    limitar("loja_pix", ip, 6, 300)
+    if not MP_ACCESS_TOKEN:
+        raise HTTPException(503, "As vendas pelo site ainda não foram liberadas. Chame no Discord.")
+    item = CATALOGO.get(body.produto.strip().lower())
+    if not item:
+        raise HTTPException(404, "App não encontrado.")
+    usuario = body.usuario.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_.-]{3,20}", usuario):
+        raise HTTPException(422, "Usuário: de 3 a 20 letras ou números, sem espaço.")
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(422, "Digite um e-mail válido.")
+    if not usuario_livre(usuario, item["produto"]):
+        raise HTTPException(409, "Esse usuário já existe neste app. Escolha outro.")
+
+    pedido_id = secrets.token_urlsafe(24)
+    pg = mercado_pago("POST", "/v1/payments", {
+        "transaction_amount": item["preco"],
+        "description": item["produto"] + " - IVZ STORE",
+        "payment_method_id": "pix",
+        "payer": {"email": email},
+        "external_reference": pedido_id,
+        "notification_url": BASE_URL + "/loja/api/webhook",
+    }, idem=pedido_id)
+    pix = (pg.get("point_of_interaction") or {}).get("transaction_data") or {}
+    if not pg.get("id") or not pix.get("qr_code"):
+        log.error("Resposta do Mercado Pago sem PIX: status=%s", pg.get("status"))
+        raise HTTPException(502, "Não consegui gerar o PIX. Tente de novo.")
+    pedidos.insert_one({
+        "_id": pedido_id, "mp_id": str(pg["id"]), "produto": item["produto"], "produto_id": body.produto.strip().lower(),
+        "usuario": usuario, "email": email, "valor": item["preco"], "status": "pendente",
+        "criado_em": agora(), "ip": ip,
+    })
+    registrar("loja_pix", ip, True, usuario=usuario, detalhe=item["produto"])
+    return {"id": pedido_id, "copia_cola": pix["qr_code"], "qr_base64": pix.get("qr_code_base64", "")}
+
+
+@app.get("/loja/api/status/{pedido_id}")
+def loja_status(pedido_id: str, request: Request):
+    limitar("loja_status", client_ip(request), 40, 60)
+    pedido = pedidos.find_one({"_id": pedido_id[:64]})
+    if not pedido:
+        raise HTTPException(404, "Pedido não encontrado.")
+    ultimo = aware(pedido.get("conferido_em"))
+    if pedido["status"] == "pendente" and (not ultimo or (agora() - ultimo).total_seconds() >= 5):
+        pedido = conferir_pagamento(pedido)
+    if pedido["status"] != "pago":
+        return {"pago": False, "status": pedido["status"]}
+    pago_em = aware(pedido.get("pago_em"))
+    if pedido.get("senha") and pago_em and agora() - pago_em > timedelta(hours=SENHA_VISIVEL_HORAS):
+        pedidos.update_one({"_id": pedido["_id"]}, {"$unset": {"senha": ""}})
+        pedido.pop("senha", None)
+    item = CATALOGO.get(pedido.get("produto_id"), {})
+    return {"pago": True, "produto": pedido["produto"], "usuario": pedido["usuario_final"],
+            "senha": pedido.get("senha") or "(já foi mostrada; peça uma nova no Discord)",
+            "download": item.get("download", "")}
+
+
+@app.post("/loja/api/webhook")
+async def loja_webhook(request: Request):
+    """O Mercado Pago avisa aqui quando um pagamento muda. Nunca confiamos no aviso: perguntamos ao MP."""
+    limitar("loja_webhook", client_ip(request), 120, 60)
+    mp_id = request.query_params.get("data.id") or request.query_params.get("id") or ""
+    try:
+        corpo = await request.json()
+        mp_id = str((corpo.get("data") or {}).get("id") or mp_id)
+    except Exception:
+        pass
+    if mp_id.isdigit():
+        pedido = pedidos.find_one({"mp_id": mp_id})
+        if pedido:
+            try:
+                conferir_pagamento(pedido)
+            except HTTPException:
+                pass   # o MP tenta de novo, e o site também confere sozinho
+    return {"ok": True}
+
+
+# o site em si (precisa vir DEPOIS das rotas /loja/api)
+app.mount("/loja", StaticFiles(directory=Path(__file__).parent / "static" / "loja", html=True), name="loja")
