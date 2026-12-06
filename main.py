@@ -40,6 +40,10 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 SECRET_KEY = os.getenv("SECRET_KEY", "") or secrets.token_hex(32)  # sem SECRET_KEY, o login do painel cai a cada reinício
 DB_NAME = os.getenv("DB_NAME", "ivz")
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+# o site da loja (ivz-store.onrender.com) fica em outro endereço e precisa chamar a API
+SITE_LOJA = os.getenv("SITE_LOJA", "https://ivz-store.onrender.com").rstrip("/")
+if SITE_LOJA not in CORS_ORIGINS:
+    CORS_ORIGINS.append(SITE_LOJA)
 TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"
 DEBUG = os.getenv("DEBUG", "0") == "1"
 
@@ -83,7 +87,7 @@ async def lifespan(app: FastAPI):
                           name="cliente_usuario_produto_1",
                           partialFilterExpression={"cliente_usuario": {"$type": "string"}})
         logs.create_index([("ts", ASCENDING)], expireAfterSeconds=90 * 24 * 3600)  # logs somem em 90 dias
-        pedidos.create_index([("mp_id", ASCENDING)])
+        preparar_indices_loja()
         log.info("MongoDB conectado e índices OK.")
     except PyMongoError as e:
         log.error("Não consegui falar com o MongoDB: %s", e)
@@ -751,14 +755,17 @@ def delete_key(body: KeyIn, request: Request):
 
 
 # ----------------------------------------------------------------------
-# LOJA (site com pagamento PIX pelo Mercado Pago)
-#   O site fica em /loja. O cliente escolhe o app, paga o PIX e, quando o
-#   Mercado Pago confirma, a API cria sozinha a conta (usuário + senha) dele.
+# LOJA (site IVZ STORE com contas, carrinho e PIX do Mercado Pago)
+#   O cliente cria a conta no site (usuário + e-mail + senha), coloca os apps
+#   no carrinho e paga UM PIX. Quando o Mercado Pago confirma, a API cria uma
+#   licença por app, com o MESMO usuário e senha da conta do site.
 #   Preço e produto vêm SEMPRE daqui (nunca do navegador).
 # ----------------------------------------------------------------------
+import hashlib
 import json
 import urllib.error
 import urllib.request
+from typing import List
 
 from fastapi.staticfiles import StaticFiles
 
@@ -771,16 +778,99 @@ CATALOGO = {
     "crosshair": {"produto": "IVZ CROSSHAIR", "preco": 50.00, "download": os.getenv("DOWNLOAD_CROSSHAIR", "")},
     "fivemfix":  {"produto": "IVZ FIVEM FIX", "preco": 50.00, "download": os.getenv("DOWNLOAD_FIVEMFIX", "")},
 }
+ID_DO_PRODUTO = {v["produto"]: k for k, v in CATALOGO.items()}
 MP_API = "https://api.mercadopago.com"
-SENHA_VISIVEL_HORAS = 24   # depois disso a senha some do pedido (só fica o hash na key)
+SESSAO_DIAS = 30
+MAX_AVATAR = 90_000          # tamanho máximo da foto (o site já reduz para 160x160)
+RX_USUARIO = r"[a-z0-9_.-]{3,20}"
+RX_EMAIL = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+RX_AVATAR = r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+"
+
+contas = db["contas_site"]    # contas do site (login da loja)
+sessoes = db["sessoes_site"]  # logins abertos (somem sozinhos quando vencem)
 
 
-class CriarPagamentoIn(BaseModel):
-    produto: str = Field(min_length=1, max_length=20)
+def preparar_indices_loja():
+    pedidos.create_index([("mp_id", ASCENDING)])
+    pedidos.create_index([("conta_id", ASCENDING)])
+    contas.create_index([("usuario", ASCENDING)], unique=True)
+    contas.create_index([("email", ASCENDING)], unique=True)
+    sessoes.create_index([("expira_em", ASCENDING)], expireAfterSeconds=0)
+    keys.create_index([("conta_id", ASCENDING)])
+
+
+# ---------- modelos ----------
+class RegistrarIn(BaseModel):
     usuario: str = Field(min_length=3, max_length=20)
     email: str = Field(min_length=5, max_length=120)
+    senha: str = Field(min_length=6, max_length=72)
 
 
+class EntrarIn(BaseModel):
+    login: str = Field(min_length=1, max_length=120)   # usuário ou e-mail
+    senha: str = Field(min_length=1, max_length=72)
+
+
+class PerfilIn(BaseModel):
+    nome: Optional[str] = Field(default=None, max_length=30)
+    avatar: Optional[str] = Field(default=None, max_length=MAX_AVATAR)   # "" = tirar a foto
+
+
+class SenhaSiteIn(BaseModel):
+    atual: str = Field(min_length=1, max_length=72)
+    nova: str = Field(min_length=6, max_length=72)
+
+
+class CarrinhoIn(BaseModel):
+    itens: List[str] = Field(min_length=1, max_length=20)
+
+
+# ---------- sessão (login do site) ----------
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def criar_sessao(conta_id: str) -> str:
+    token = secrets.token_urlsafe(32)
+    sessoes.insert_one({"_id": _hash_token(token), "conta_id": conta_id,
+                        "criado_em": agora(), "expira_em": agora() + timedelta(days=SESSAO_DIAS)})
+    return token
+
+
+def conta_logada(authorization: str = Header(default="")) -> dict:
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token or len(token) > 100:
+        raise HTTPException(401, "Entre na sua conta para continuar.")
+    s = sessoes.find_one({"_id": _hash_token(token)})
+    if not s or aware(s["expira_em"]) < agora():
+        raise HTTPException(401, "Sua sessão expirou. Entre de novo.")
+    c = contas.find_one({"_id": s["conta_id"]})
+    if not c:
+        raise HTTPException(401, "Entre na sua conta para continuar.")
+    c["_sessao"] = s["_id"]
+    return c
+
+
+def perfil(c: dict) -> dict:
+    return {"usuario": c["usuario"], "email": c["email"], "nome": c.get("nome") or c["usuario"],
+            "avatar": c.get("avatar") or "", "criado_em": iso(c.get("criado_em"))}
+
+
+def produtos_da_conta(c: dict) -> list:
+    out = []
+    for k in keys.find({"conta_id": c["_id"]}).sort("criado_em", ASCENDING):
+        pid = ID_DO_PRODUTO.get(k.get("produto"), "")
+        out.append({"id": pid, "produto": k.get("produto", ""), "usuario_app": k.get("cliente_usuario", ""),
+                    "status": status_efetivo(k), "desde": iso(k.get("criado_em")),
+                    "download": CATALOGO.get(pid, {}).get("download", "")})
+    return out
+
+
+def resposta_login(c: dict) -> dict:
+    return {"token": criar_sessao(c["_id"]), "conta": perfil(c), "produtos": produtos_da_conta(c)}
+
+
+# ---------- Mercado Pago ----------
 def mercado_pago(metodo: str, caminho: str, corpo: Optional[dict] = None, idem: str = "") -> dict:
     """Chama a API do Mercado Pago. Levanta HTTPException 502 se der erro."""
     dados = json.dumps(corpo).encode() if corpo is not None else None
@@ -799,40 +889,47 @@ def mercado_pago(metodo: str, caminho: str, corpo: Optional[dict] = None, idem: 
     raise HTTPException(502, "O Mercado Pago não respondeu. Tente de novo em instantes.")
 
 
-def usuario_livre(usuario: str, produto: str) -> bool:
-    return keys.find_one({"cliente_usuario": usuario, "produto": produto}, {"_id": 1}) is None
-
-
 def entregar(pedido: dict) -> dict:
-    """Pagamento aprovado: cria a conta do cliente. Seguro contra entrega dupla."""
+    """Pagamento aprovado: cria uma licença por app do carrinho. Seguro contra entrega dupla."""
     p = pedidos.find_one_and_update({"_id": pedido["_id"], "status": "pendente"},
                                     {"$set": {"status": "entregando"}},
                                     return_document=ReturnDocument.AFTER)
     if not p:
         return pedidos.find_one({"_id": pedido["_id"]}) or pedido   # outra chamada já entregou
-    produto = p["produto"]
-    senha = gerar_senha(10)
-    usuario = p["usuario"]
-    for tentativa in range(8):
-        if tentativa or not usuario_livre(usuario, produto):
-            # alguém pegou o nome enquanto o PIX era pago: acrescenta números
-            usuario = (p["usuario"][:16] + str(secrets.randbelow(9000) + 1000))
-            if not usuario_livre(usuario, produto):
-                continue
-        doc = _novo_doc(None, nome=(usuario + " (" + p["email"] + ")")[:80],
-                        usuario=usuario, senha=senha, produto=produto)
-        doc.update({"key": gerar_key(), "email": p["email"], "origem": "site", "pedido": p["_id"]})
-        try:
-            keys.insert_one(doc)
-        except DuplicateKeyError:
-            continue
-        pedidos.update_one({"_id": p["_id"]}, {"$set": {
-            "status": "pago", "pago_em": agora(), "key": doc["key"],
-            "usuario_final": usuario, "senha": senha}})
-        registrar("loja_entrega", "-", True, doc["key"], usuario, produto)
+    conta = contas.find_one({"_id": p.get("conta_id")}) if p.get("conta_id") else None
+    if not conta or not p.get("itens"):
+        pedidos.update_one({"_id": p["_id"]}, {"$set": {"status": "erro_entrega"}})
+        registrar("loja_entrega", "-", False, detalhe="pedido sem conta/itens %s" % p["_id"][:8])
         return pedidos.find_one({"_id": p["_id"]})
-    pedidos.update_one({"_id": p["_id"]}, {"$set": {"status": "erro_entrega"}})
-    registrar("loja_entrega", "-", False, usuario=p["usuario"], detalhe="não consegui criar a conta")
+
+    entregues, falhou = [], False
+    for item in p["itens"]:
+        produto = item["produto"]
+        ja = keys.find_one({"conta_id": conta["_id"], "produto": produto})
+        if ja:   # já tinha esse app (pagou 2x): não duplica
+            entregues.append({"id": item["id"], "produto": produto, "usuario_app": ja["cliente_usuario"], "key": ja["key"]})
+            continue
+        feito = None
+        for tentativa in range(8):
+            usuario = conta["usuario"] if tentativa == 0 else conta["usuario"][:16] + str(secrets.randbelow(9000) + 1000)
+            doc = _novo_doc(None, nome=(usuario + " (" + conta["email"] + ")")[:80], produto=produto)
+            doc.update({"key": gerar_key(), "cliente_usuario": usuario,
+                        "cliente_senha_hash": conta["senha_hash"],   # mesma senha do site
+                        "email": conta["email"], "conta_id": conta["_id"], "origem": "site", "pedido": p["_id"]})
+            try:
+                keys.insert_one(doc)
+                feito = {"id": item["id"], "produto": produto, "usuario_app": usuario, "key": doc["key"]}
+                break
+            except DuplicateKeyError:
+                continue   # nome já usado nesse app (cliente antigo do Gerador): tenta com números
+        if feito:
+            entregues.append(feito)
+            registrar("loja_entrega", "-", True, feito["key"], feito["usuario_app"], produto)
+        else:
+            falhou = True
+            registrar("loja_entrega", "-", False, usuario=conta["usuario"], detalhe="não criei %s" % produto)
+    pedidos.update_one({"_id": p["_id"]}, {"$set": {
+        "status": "erro_entrega" if falhou else "pago", "pago_em": agora(), "entregues": entregues}})
     return pedidos.find_one({"_id": p["_id"]})
 
 
@@ -852,36 +949,121 @@ def conferir_pagamento(pedido: dict) -> dict:
     return pedidos.find_one({"_id": pedido["_id"]}) or pedido
 
 
+# ---------- rotas: catálogo e conta ----------
 @app.get("/loja/api/catalogo")
 def loja_catalogo():
     return {"vendendo": bool(MP_ACCESS_TOKEN),
             "apps": {k: {"produto": v["produto"], "preco": v["preco"]} for k, v in CATALOGO.items()}}
 
 
-@app.post("/loja/api/criar_pagamento")
-def loja_criar_pagamento(body: CriarPagamentoIn, request: Request):
+@app.post("/loja/api/conta/registrar")
+def loja_registrar(body: RegistrarIn, request: Request):
     ip = client_ip(request)
-    limitar("loja_pix", ip, 6, 300)
+    limitar("loja_registro", ip, 10, 600)
+    usuario = body.usuario.strip().lower()
+    email = body.email.strip().lower()
+    if not re.fullmatch(RX_USUARIO, usuario):
+        raise HTTPException(422, "Usuário: de 3 a 20 letras ou números, sem espaço.")
+    if not re.fullmatch(RX_EMAIL, email):
+        raise HTTPException(422, "Digite um e-mail válido.")
+    # o usuário do site vira o login nos apps: não pode bater com cliente antigo do Gerador
+    if contas.find_one({"usuario": usuario}, {"_id": 1}) or keys.find_one({"cliente_usuario": usuario}, {"_id": 1}):
+        raise HTTPException(409, "Esse usuário já existe. Escolha outro.")
+    if contas.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(409, "Esse e-mail já tem conta. Use Entrar.")
+    c = {"_id": secrets.token_hex(12), "usuario": usuario, "email": email, "nome": body.usuario.strip(),
+         "senha_hash": hash_senha(body.senha), "avatar": "", "criado_em": agora(), "ip": ip}
+    try:
+        contas.insert_one(c)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Esse usuário ou e-mail já tem conta.")
+    registrar("loja_registro", ip, True, usuario=usuario)
+    return resposta_login(c)
+
+
+@app.post("/loja/api/conta/entrar")
+def loja_entrar(body: EntrarIn, request: Request):
+    ip = client_ip(request)
+    limitar("loja_login_ip", ip, 10, 60)
+    login = body.login.strip().lower()
+    limitar("loja_login_user", login, 8, 300)
+    c = contas.find_one({"email": login} if "@" in login else {"usuario": login})
+    if not confere_senha(body.senha, c.get("senha_hash") if c else None):
+        registrar("loja_login", ip, False, usuario=login)
+        raise HTTPException(401, "Usuário ou senha incorretos.")
+    registrar("loja_login", ip, True, usuario=c["usuario"])
+    return resposta_login(c)
+
+
+@app.post("/loja/api/conta/sair")
+def loja_sair(c: dict = Depends(conta_logada)):
+    sessoes.delete_one({"_id": c["_sessao"]})
+    return {"ok": True}
+
+
+@app.get("/loja/api/conta/eu")
+def loja_eu(c: dict = Depends(conta_logada)):
+    return {"conta": perfil(c), "produtos": produtos_da_conta(c)}
+
+
+@app.post("/loja/api/conta/perfil")
+def loja_perfil(body: PerfilIn, c: dict = Depends(conta_logada)):
+    mud = {}
+    if body.nome is not None:
+        nome = re.sub(r"\s+", " ", body.nome).strip()
+        mud["nome"] = nome or c["usuario"]
+    if body.avatar is not None:
+        if body.avatar and not re.fullmatch(RX_AVATAR, body.avatar):
+            raise HTTPException(422, "Foto inválida. Use uma imagem JPG, PNG ou WEBP.")
+        mud["avatar"] = body.avatar
+    if mud:
+        contas.update_one({"_id": c["_id"]}, {"$set": mud})
+    return {"conta": perfil(contas.find_one({"_id": c["_id"]}))}
+
+
+@app.post("/loja/api/conta/senha")
+def loja_senha(body: SenhaSiteIn, request: Request, c: dict = Depends(conta_logada)):
+    limitar("loja_senha", c["_id"], 5, 300)
+    if not confere_senha(body.atual, c.get("senha_hash")):
+        raise HTTPException(400, "A senha atual está errada.")
+    novo = hash_senha(body.nova)
+    contas.update_one({"_id": c["_id"]}, {"$set": {"senha_hash": novo}})
+    # a senha dos apps comprados acompanha a do site
+    keys.update_many({"conta_id": c["_id"]}, {"$set": {"cliente_senha_hash": novo}, "$unset": {"trocar_senha": ""}})
+    # derruba os outros logins abertos (outros PCs/celulares)
+    sessoes.delete_many({"conta_id": c["_id"], "_id": {"$ne": c["_sessao"]}})
+    registrar("loja_senha", client_ip(request), True, usuario=c["usuario"])
+    return {"ok": True}
+
+
+# ---------- rotas: compra ----------
+@app.post("/loja/api/criar_pagamento")
+def loja_criar_pagamento(body: CarrinhoIn, request: Request, c: dict = Depends(conta_logada)):
+    ip = client_ip(request)
+    limitar("loja_pix_ip", ip, 10, 300)
+    limitar("loja_pix_conta", c["_id"], 6, 300)
     if not MP_ACCESS_TOKEN:
         raise HTTPException(503, "As vendas pelo site ainda não foram liberadas. Chame no Discord.")
-    item = CATALOGO.get(body.produto.strip().lower())
-    if not item:
-        raise HTTPException(404, "App não encontrado.")
-    usuario = body.usuario.strip().lower()
-    if not re.fullmatch(r"[a-z0-9_.-]{3,20}", usuario):
-        raise HTTPException(422, "Usuário: de 3 a 20 letras ou números, sem espaço.")
-    email = body.email.strip().lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        raise HTTPException(422, "Digite um e-mail válido.")
-    if not usuario_livre(usuario, item["produto"]):
-        raise HTTPException(409, "Esse usuário já existe neste app. Escolha outro.")
+    ids = []
+    for i in body.itens:
+        i = i.strip().lower()
+        if i not in CATALOGO:
+            raise HTTPException(404, "Um dos apps do carrinho não existe mais.")
+        if i not in ids:
+            ids.append(i)
+    meus = {p["id"] for p in produtos_da_conta(c)}
+    repetidos = [CATALOGO[i]["produto"] for i in ids if i in meus]
+    if repetidos:
+        raise HTTPException(409, "Você já tem: " + ", ".join(repetidos) + ". Tire do carrinho.")
+    itens = [{"id": i, "produto": CATALOGO[i]["produto"], "preco": CATALOGO[i]["preco"]} for i in ids]
+    valor = round(sum(x["preco"] for x in itens), 2)
 
     pedido_id = secrets.token_urlsafe(24)
     pg = mercado_pago("POST", "/v1/payments", {
-        "transaction_amount": item["preco"],
-        "description": item["produto"] + " - IVZ STORE",
+        "transaction_amount": valor,
+        "description": ("IVZ STORE - " + ", ".join(x["produto"] for x in itens))[:250],
         "payment_method_id": "pix",
-        "payer": {"email": email},
+        "payer": {"email": c["email"]},
         "external_reference": pedido_id,
         "notification_url": BASE_URL + "/loja/api/webhook",
     }, idem=pedido_id)
@@ -890,33 +1072,28 @@ def loja_criar_pagamento(body: CriarPagamentoIn, request: Request):
         log.error("Resposta do Mercado Pago sem PIX: status=%s", pg.get("status"))
         raise HTTPException(502, "Não consegui gerar o PIX. Tente de novo.")
     pedidos.insert_one({
-        "_id": pedido_id, "mp_id": str(pg["id"]), "produto": item["produto"], "produto_id": body.produto.strip().lower(),
-        "usuario": usuario, "email": email, "valor": item["preco"], "status": "pendente",
-        "criado_em": agora(), "ip": ip,
+        "_id": pedido_id, "mp_id": str(pg["id"]), "conta_id": c["_id"], "usuario": c["usuario"],
+        "email": c["email"], "itens": itens, "valor": valor, "status": "pendente", "criado_em": agora(), "ip": ip,
     })
-    registrar("loja_pix", ip, True, usuario=usuario, detalhe=item["produto"])
-    return {"id": pedido_id, "copia_cola": pix["qr_code"], "qr_base64": pix.get("qr_code_base64", "")}
+    registrar("loja_pix", ip, True, usuario=c["usuario"], detalhe=", ".join(x["produto"] for x in itens))
+    return {"id": pedido_id, "valor": valor, "copia_cola": pix["qr_code"], "qr_base64": pix.get("qr_code_base64", "")}
 
 
 @app.get("/loja/api/status/{pedido_id}")
-def loja_status(pedido_id: str, request: Request):
-    limitar("loja_status", client_ip(request), 40, 60)
-    pedido = pedidos.find_one({"_id": pedido_id[:64]})
+def loja_status(pedido_id: str, request: Request, c: dict = Depends(conta_logada)):
+    limitar("loja_status", client_ip(request), 60, 60)
+    pedido = pedidos.find_one({"_id": pedido_id[:64], "conta_id": c["_id"]})
     if not pedido:
         raise HTTPException(404, "Pedido não encontrado.")
     ultimo = aware(pedido.get("conferido_em"))
-    if pedido["status"] == "pendente" and (not ultimo or (agora() - ultimo).total_seconds() >= 5):
+    if pedido["status"] == "pendente" and (not ultimo or (agora() - ultimo).total_seconds() >= 4):
         pedido = conferir_pagamento(pedido)
-    if pedido["status"] != "pago":
+    if pedido["status"] not in ("pago", "erro_entrega"):
         return {"pago": False, "status": pedido["status"]}
-    pago_em = aware(pedido.get("pago_em"))
-    if pedido.get("senha") and pago_em and agora() - pago_em > timedelta(hours=SENHA_VISIVEL_HORAS):
-        pedidos.update_one({"_id": pedido["_id"]}, {"$unset": {"senha": ""}})
-        pedido.pop("senha", None)
-    item = CATALOGO.get(pedido.get("produto_id"), {})
-    return {"pago": True, "produto": pedido["produto"], "usuario": pedido["usuario_final"],
-            "senha": pedido.get("senha") or "(já foi mostrada; peça uma nova no Discord)",
-            "download": item.get("download", "")}
+    return {"pago": True, "status": pedido["status"],
+            "itens": [{"id": e["id"], "produto": e["produto"], "usuario_app": e["usuario_app"],
+                       "download": CATALOGO.get(e["id"], {}).get("download", "")}
+                      for e in pedido.get("entregues", [])]}
 
 
 @app.post("/loja/api/webhook")

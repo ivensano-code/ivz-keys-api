@@ -3,188 +3,321 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IVZ STORE · Apps para PC e FiveM</title>
+<title>IVZ STORE: apps para PC e FiveM</title>
+<meta name="description" content="IVZ STORE: apps para PC e FiveM. Pague no PIX e receba seu acesso na hora.">
+<meta name="theme-color" content="#07050c">
+<meta property="og:title" content="IVZ STORE">
+<meta property="og:description" content="Apps para PC e FiveM. Pague no PIX e receba na hora.">
 <link rel="icon" href="img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#07050c; --bg2:#0e0a18; --card:#120d1f; --line:#2a1f45;
-    --roxo:#a855f7; --roxo2:#c084fc; --neon:#b44cff;
-    --txt:#ece6f8; --sub:#a59bbd;
+    --bg:#000; --bg2:#0b0712; --card:#0e0916; --line:#2b1d45;
+    --roxo:#a855f7; --roxo2:#c084fc; --neon:#b44cff; --roxo3:#7c3aed;
+    --txt:#f3eefb; --sub:#ab9fc4; --ok:#4ade80; --erro:#f87171;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--txt);font-family:'Rajdhani',system-ui,sans-serif;font-size:18px;line-height:1.5;overflow-x:hidden}
+  body{background:var(--bg);color:var(--txt);font-family:'Barlow',system-ui,sans-serif;font-size:17px;line-height:1.55;overflow-x:hidden}
+  body.travado{overflow:hidden}
   a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit}
+  [hidden]{display:none!important}
+  :focus-visible{outline:2px solid #d9b3ff;outline-offset:3px;border-radius:6px}
+  input:focus-visible{outline:none}
   .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 
-  /* fundo com brilho roxo */
-  body::before{content:"";position:fixed;inset:0;z-index:-1;
-    background:radial-gradient(ellipse 60% 45% at 50% 0%,rgba(168,85,247,.22),transparent 70%),
-               radial-gradient(ellipse 40% 40% at 100% 100%,rgba(124,58,237,.12),transparent 70%),
-               linear-gradient(rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px,
-               linear-gradient(90deg,rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px,var(--bg)}
+  /* ---------- fundo ---------- */
+  .fundo-anim{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
+  .fundo-anim::before{content:"";position:absolute;inset:0;
+    background:linear-gradient(rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px,
+               linear-gradient(90deg,rgba(168,85,247,.035) 1px,transparent 1px) 0 0/48px 48px;
+    -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 20%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 20%,#000 40%,transparent 100%)}
+  .orbe{position:absolute;border-radius:50%;filter:blur(90px);opacity:.32}
+  .orbe.a{width:520px;height:520px;background:#7c3aed;top:-180px;left:50%;margin-left:-260px}
+  .orbe.b{width:380px;height:380px;background:#a855f7;bottom:-140px;right:-100px;animation-delay:-6s;opacity:.2}
+  .orbe.c{width:300px;height:300px;background:#6d28d9;top:40%;left:-120px;animation-delay:-12s;opacity:.18}
 
-  /* topo */
-  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:rgba(7,5,12,.75);border-bottom:1px solid var(--line)}
-  header .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
-  .marca{display:flex;align-items:center;gap:12px}
-  .marca img{height:46px;filter:drop-shadow(0 0 10px rgba(180,76,255,.55))}
+  /* ---------- topo ---------- */
+  header{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);background:rgba(7,5,12,.72);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;gap:16px}
+  .marca img{height:46px;display:block;filter:drop-shadow(0 0 10px rgba(180,76,255,.55));transition:transform .3s}
+  .marca:hover img{transform:scale(1.06) rotate(-2deg)}
   nav{display:flex;gap:28px;font-weight:600;font-size:17px}
-  nav a{color:var(--sub);transition:.2s}
-  nav a:hover{color:var(--roxo2);text-shadow:0 0 12px var(--neon)}
+  nav a{color:var(--sub);transition:.2s;position:relative}
+  nav a::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:2px;background:var(--roxo);box-shadow:0 0 8px var(--neon);transform:scaleX(0);transition:transform .25s}
+  nav a:hover{color:var(--roxo2)}
+  nav a:hover::after{transform:scaleX(1)}
+  .direita{display:flex;align-items:center;gap:12px}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:'Orbitron',sans-serif;font-weight:600;font-size:14px;letter-spacing:.08em;text-transform:uppercase;
-    padding:14px 26px;border-radius:10px;border:1px solid var(--roxo);color:#fff;cursor:pointer;transition:.2s;background:transparent}
-  .btn.cheio{background:linear-gradient(135deg,#9333ea,#7c3aed);box-shadow:0 0 22px rgba(168,85,247,.55),inset 0 0 0 1px rgba(255,255,255,.08)}
-  .btn:hover{transform:translateY(-2px);box-shadow:0 0 32px rgba(180,76,255,.8)}
+  .ico-btn{position:relative;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(18,13,31,.8);display:grid;place-items:center;cursor:pointer;transition:.2s}
+  .ico-btn:hover{border-color:var(--roxo);box-shadow:0 0 18px rgba(168,85,247,.45)}
+  .ico-btn svg{width:22px;height:22px;stroke:var(--txt)}
+  .badge{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:linear-gradient(135deg,#a855f7,#7c3aed);font-size:13px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 12px var(--neon)}
+  .badge[data-n="0"]{display:none}
+  .pula{animation:pula .45s ease}
+  @keyframes pula{30%{transform:scale(1.35)}60%{transform:scale(.9)}}
 
-  /* capa */
-  .capa{text-align:center;padding:72px 0 56px}
-  .capa img{width:min(460px,86vw);filter:drop-shadow(0 0 28px rgba(180,76,255,.5));animation:flutua 5s ease-in-out infinite}
-  @keyframes flutua{50%{transform:translateY(-10px)}}
-  .capa h1{font-family:'Orbitron',sans-serif;font-weight:800;font-size:clamp(26px,4vw,44px);margin:26px 0 10px;letter-spacing:.02em}
-  .capa h1 span{color:var(--roxo2);text-shadow:0 0 18px var(--neon)}
+  .avatar{width:46px;height:46px;border-radius:50%;border:2px solid var(--roxo);box-shadow:0 0 14px rgba(168,85,247,.55);overflow:hidden;cursor:pointer;display:grid;place-items:center;font-family:'Chakra Petch',sans-serif;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(135deg,#9333ea,#4c1d95);transition:.2s;flex:none;padding:0}
+  .avatar:hover{transform:scale(1.07);box-shadow:0 0 22px rgba(180,76,255,.85)}
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .avatar.grande{width:96px;height:96px;font-size:36px;border-width:3px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;
+    padding:12px 20px;border-radius:8px;border:1px solid var(--roxo);color:#fff;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s;background:transparent;position:relative;overflow:hidden;white-space:nowrap}
+  .btn.cheio{background:linear-gradient(135deg,#9333ea,#7c3aed);box-shadow:0 0 22px rgba(168,85,247,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+  .btn.cheio::after{content:"";position:absolute;top:0;left:-120%;width:60%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transition:left .6s;pointer-events:none}
+  .btn.cheio:hover::after{left:140%}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 0 30px rgba(180,76,255,.75)}
+  .btn:active{transform:translateY(0) scale(.98)}
+  .btn:disabled{opacity:.6;cursor:default;transform:none;box-shadow:none}
+  .btn.ok{border-color:rgba(74,222,128,.5);color:var(--ok);background:rgba(74,222,128,.06)}
+  .btn.ok:hover{box-shadow:0 0 22px rgba(74,222,128,.35)}
+  .btn.pequeno{padding:8px 14px;font-size:13px}
+
+  /* ---------- capa ---------- */
+  .capa{text-align:center;padding:64px 0 48px}
+  .capa .logo{width:min(440px,84vw);filter:drop-shadow(0 0 28px rgba(177,77,255,.55));animation:acende 1.4s steps(1,end) both}
+  @keyframes acende{0%{opacity:0}8%{opacity:.9}11%{opacity:.15}17%{opacity:1}21%{opacity:.35}27%,100%{opacity:1}}
+  .capa h1{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:clamp(30px,5vw,58px);line-height:1.08;margin:26px auto 14px;max-width:16ch;color:#faf5ff;text-shadow:0 0 4px #e9d5ff,0 0 14px #b14dff,0 0 34px #7c3aed,0 0 70px rgba(124,58,237,.6);animation:acende 1.4s .35s steps(1,end) both}
   .capa p{color:var(--sub);font-size:20px;max-width:620px;margin:0 auto 30px}
   .capa .acoes{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .selos{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:44px}
+  .selo{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:99px;border:1px solid var(--line);background:rgba(18,13,31,.6);color:var(--sub);font-weight:600}
+  .selo b{color:var(--roxo2)}
 
-  .selos{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;margin-top:46px;color:var(--sub);font-weight:600}
-  .selos div{display:flex;align-items:center;gap:8px}
-  .selos b{color:var(--roxo2)}
-
-  /* seções */
+  /* ---------- seções ---------- */
   section{padding:64px 0}
   .titulo{text-align:center;margin-bottom:40px}
-  .titulo h2{font-family:'Orbitron',sans-serif;font-size:clamp(22px,3vw,32px);letter-spacing:.04em}
-  .titulo h2::after{content:"";display:block;width:70px;height:3px;margin:14px auto 0;background:var(--roxo);box-shadow:0 0 14px var(--neon);border-radius:3px}
+  .titulo h2{font-family:'Chakra Petch',sans-serif;font-size:clamp(26px,3.4vw,38px);color:#faf5ff;text-shadow:0 0 18px rgba(177,77,255,.55)}
   .titulo p{color:var(--sub);margin-top:12px}
 
-  /* produtos */
+
+  /* ---------- produtos ---------- */
   .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px}
-  .card{position:relative;background:linear-gradient(180deg,var(--card),#0b0814);border:1px solid var(--line);border-radius:16px;padding:26px;display:flex;flex-direction:column;transition:.25s;overflow:hidden}
-  .card::before{content:"";position:absolute;inset:0;border-radius:16px;padding:1px;background:linear-gradient(140deg,var(--roxo),transparent 45%,transparent 60%,#7c3aed);
-    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:.25s;pointer-events:none}
-  .card:hover{transform:translateY(-6px);box-shadow:0 14px 40px rgba(124,58,237,.28)}
-  .card:hover::before{opacity:1}
-  .card .icone{width:54px;height:54px;border-radius:12px;display:grid;place-items:center;font-size:26px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.35);box-shadow:0 0 18px rgba(168,85,247,.25);margin-bottom:18px}
-  .card h3{font-family:'Orbitron',sans-serif;font-size:19px;letter-spacing:.03em}
+  .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px;display:flex;flex-direction:column}
+  .card{transition:box-shadow .25s,border-color .25s}
+  .card:hover{border-color:rgba(177,77,255,.7);box-shadow:0 0 0 1px rgba(177,77,255,.35),0 0 32px rgba(124,58,237,.28)}
+  .card.meu{border-color:rgba(74,222,128,.35)}
+  .card .topo{display:flex;justify-content:space-between;align-items:flex-start}
+  .card .icone{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:26px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.35);margin-bottom:18px}
+  .card .selo-meu{font-size:12px;font-weight:700;color:var(--ok);border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.08);border-radius:99px;padding:3px 10px}
+  .card h3{font-family:'Chakra Petch',sans-serif;font-size:22px}
   .card .tag{display:inline-block;font-size:13px;font-weight:700;color:var(--roxo2);background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.3);padding:2px 10px;border-radius:99px;margin:8px 0 12px;width:fit-content}
-  .card p{color:var(--sub);flex:1}
-  .card ul{list-style:none;margin:14px 0 20px;color:var(--txt);font-size:16px}
-  .card li{padding-left:22px;position:relative;margin:4px 0}
+  .card p{color:var(--sub)}
+  .card ul{list-style:none;margin:14px 0 20px;font-size:16px;flex:1}
+  .card li{padding-left:22px;position:relative;margin:5px 0}
   .card li::before{content:"✦";position:absolute;left:0;color:var(--roxo)}
   .preco{display:flex;align-items:baseline;gap:8px;margin-bottom:16px}
-  .preco b{font-family:'Orbitron',sans-serif;font-size:28px;color:#fff;text-shadow:0 0 14px rgba(180,76,255,.6)}
+  .preco b{font-family:'Chakra Petch',sans-serif;font-size:28px;color:#fff;text-shadow:0 0 14px rgba(180,76,255,.6)}
   .preco small{color:var(--sub)}
-  .card .btn{width:100%}
+  .card .botoes{display:grid;gap:8px}
+  .card .botoes .btn{padding:11px 10px;font-size:14px}
+  .card .botoes .btn.inteiro{grid-column:1/-1}
 
   /* como funciona */
   .passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;counter-reset:p}
   .passo{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:24px;counter-increment:p}
-  .passo::before{content:counter(p);font-family:'Orbitron',sans-serif;font-weight:800;font-size:30px;color:var(--roxo2);text-shadow:0 0 14px var(--neon);display:block;margin-bottom:8px}
+    .passo::before{content:counter(p);font-family:'Chakra Petch',sans-serif;font-weight:800;font-size:30px;color:var(--roxo2);text-shadow:0 0 14px var(--neon);display:block;margin-bottom:8px}
   .passo h4{font-size:20px;margin-bottom:6px}
   .passo p{color:var(--sub);font-size:16px}
+  .passo p b{color:var(--txt)}
 
-  /* perguntas */
+  /* dúvidas */
   .faq{max-width:780px;margin:0 auto}
-  details{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;padding:18px 22px}
+  details{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;padding:18px 22px;transition:border-color .2s}
   details[open]{border-color:rgba(168,85,247,.5)}
-  summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between}
-  summary::after{content:"+";color:var(--roxo2);font-size:24px;line-height:1}
-  details[open] summary::after{content:"–"}
-  details p{color:var(--sub);margin-top:10px}
+  summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";color:var(--roxo2);font-size:24px;line-height:1;transition:transform .25s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{color:var(--sub);margin-top:10px;animation:abre .3s ease}
+  details p a{color:var(--roxo2)}
+  details p b{color:var(--txt)}
+  @keyframes abre{from{opacity:0;transform:translateY(-6px)}}
 
   footer{border-top:1px solid var(--line);padding:34px 0;color:var(--sub);font-size:16px}
   footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
   footer img{height:40px;opacity:.9}
 
-  /* janela de compra */
-  .fundo{position:fixed;inset:0;background:rgba(3,2,6,.8);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
-  .fundo.aberto{display:flex}
-  .janela{background:var(--card);border:1px solid rgba(168,85,247,.5);border-radius:18px;padding:30px;width:min(440px,100%);box-shadow:0 0 60px rgba(124,58,237,.4);position:relative}
-  .janela h3{font-family:'Orbitron',sans-serif;font-size:20px;margin-bottom:4px}
-  .janela .resumo{color:var(--sub);margin-bottom:20px}
-  .janela .resumo b{color:var(--roxo2)}
-  .fechar{position:absolute;top:14px;right:16px;background:none;border:0;color:var(--sub);font-size:26px;cursor:pointer}
+  /* ---------- janelas ---------- */
+  .fundo{position:fixed;inset:0;background:rgba(3,2,6,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+  .fundo.aberto{opacity:1;visibility:visible}
+  .janela{background:linear-gradient(180deg,#160f26,var(--card));border:1px solid rgba(168,85,247,.5);border-radius:18px;padding:30px;width:min(460px,100%);max-height:calc(100vh - 40px);overflow:auto;box-shadow:0 0 60px rgba(124,58,237,.4);position:relative;transform:translateY(20px) scale(.97);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
+  .fundo.aberto .janela{transform:none}
+  .janela.larga{width:min(560px,100%)}
+  .janela h3{font-family:'Chakra Petch',sans-serif;font-size:20px;margin-bottom:4px;padding-right:30px}
+  .janela .sub{color:var(--sub);margin-bottom:18px}
+  .janela .sub b{color:var(--roxo2)}
+  .fechar{position:absolute;top:14px;right:16px;background:none;border:0;color:var(--sub);font-size:28px;line-height:1;cursor:pointer;transition:.2s;z-index:2}
+  .fechar:hover{color:#fff;transform:rotate(90deg)}
   label{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
-  input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0a0712;color:var(--txt);font:inherit;font-size:17px;outline:none}
+  input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0a0712;color:var(--txt);font:inherit;font-size:17px;outline:none;transition:border-color .2s,box-shadow .2s}
   input:focus{border-color:var(--roxo);box-shadow:0 0 0 3px rgba(168,85,247,.2)}
-  .dica{font-size:14px;color:var(--sub);margin-top:4px}
-  .janela .btn{width:100%;margin-top:22px}
-  .pix{text-align:center}
-  .pix .qr{width:220px;height:220px;margin:16px auto;border-radius:12px;background:#fff;display:grid;place-items:center;color:#555;font-size:15px;padding:16px}
-  .pix .qr img{width:100%;height:100%}
-  .copia{display:flex;gap:8px;margin-top:8px}
-  .copia input{font-size:13px}
-  .copia button{flex:none;padding:0 14px}
-  .aguardando{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--roxo2);margin-top:16px;font-weight:600}
-  .roda{width:16px;height:16px;border:2px solid var(--roxo);border-top-color:transparent;border-radius:50%;animation:gira 1s linear infinite}
-  @keyframes gira{to{transform:rotate(360deg)}}
-  .erro{color:#f87171;font-size:15px;margin-top:10px;min-height:1em}
+  input[readonly]{color:var(--roxo2)}
+  .dica{font-size:14px;color:var(--sub);margin-top:5px}
+  .dica a{color:var(--roxo2)}
+  .janela form .btn,.janela .acao{width:100%;margin-top:20px}
+  .erro{color:var(--erro);font-size:15px;margin-top:10px;min-height:1.2em}
+  .abas{display:flex;gap:6px;background:#0a0712;border:1px solid var(--line);border-radius:12px;padding:5px;margin:6px 0 18px}
+  .abas button{flex:1;background:none;border:0;padding:10px 6px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--sub);transition:.2s}
+  .abas button:hover{color:var(--txt)}
+  .abas button.ativa{background:linear-gradient(135deg,#9333ea,#7c3aed);color:#fff;box-shadow:0 0 14px rgba(168,85,247,.45)}
+  .etapa{animation:entra .3s ease}
+  @keyframes entra{from{opacity:0;transform:translateX(12px)}}
 
-  @media(max-width:720px){nav{display:none}.capa{padding-top:40px}}
+  /* resumo do pedido */
+  .linha-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .linha-item .ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.3);flex:none}
+  .linha-item .nm{flex:1;font-weight:700;min-width:0}
+  .linha-item .nm small{display:block;color:var(--sub);font-weight:500}
+  .linha-item .vl{font-family:'Chakra Petch',sans-serif;font-size:15px}
+  .tirar{background:none;border:0;color:var(--sub);cursor:pointer;font-size:18px;padding:4px 6px;border-radius:6px;transition:.2s}
+  .tirar:hover{color:var(--erro);background:rgba(248,113,113,.1)}
+  .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;font-weight:700}
+  .total b{font-family:'Chakra Petch',sans-serif;font-size:24px;text-shadow:0 0 14px rgba(180,76,255,.6)}
+
+  /* pix */
+  .pix{text-align:center}
+  .qr{width:236px;height:236px;margin:14px auto 18px;border-radius:14px;background:#fff;display:grid;place-items:center;color:#555;font-size:15px;padding:14px;box-shadow:0 0 0 4px rgba(168,85,247,.25),0 0 36px rgba(168,85,247,.45)}
+  .qr img{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .copia{display:flex;gap:8px;text-align:left}
+  .copia input{flex:1;min-width:0;font-size:13px;font-family:Consolas,monospace;color:var(--sub);padding:12px}
+  .janela .copia .btn{flex:none;margin:0;width:auto;padding:0 18px}
+  .aguardando{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--roxo2);margin-top:18px;font-weight:600}
+  .roda{width:16px;height:16px;border:2px solid var(--roxo);border-top-color:transparent;border-radius:50%;animation:gira 1s linear infinite;flex:none;display:inline-block}
+  .btn .roda{border-color:#fff;border-top-color:transparent}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .pronto-ic{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:rgba(74,222,128,.12);border:2px solid var(--ok);color:var(--ok);box-shadow:0 0 30px rgba(74,222,128,.35);animation:surge .6s cubic-bezier(.2,.9,.3,1.4)}
+  @keyframes surge{from{transform:scale(0)}}
+  .aviso{background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.3);border-radius:12px;padding:12px 14px;color:var(--txt);font-size:16px;margin-top:14px;text-align:left}
+  .aviso b{color:var(--roxo2)}
+
+  /* carrinho lateral */
+  .gaveta{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:linear-gradient(180deg,#140d24,#0b0814);border-left:1px solid rgba(168,85,247,.45);z-index:60;transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.5);visibility:hidden}
+  .gaveta.aberta{transform:none;visibility:visible}
+  .gaveta .cab{display:flex;justify-content:space-between;align-items:center;padding:22px 24px;border-bottom:1px solid var(--line)}
+  .gaveta .cab h3{font-family:'Chakra Petch',sans-serif;font-size:19px}
+  .gaveta .cab .fechar{position:static}
+  .gaveta .lista{flex:1;overflow:auto;padding:4px 24px}
+  .gaveta .pe{padding:20px 24px;border-top:1px solid var(--line)}
+  .gaveta .pe .btn{width:100%;margin-top:14px}
+  .vazio{text-align:center;color:var(--sub);padding:50px 10px}
+  .vazio .ic{font-size:44px;margin-bottom:8px;opacity:.7}
+  .vazio a{color:var(--roxo2)}
+  .cortina{position:fixed;inset:0;background:rgba(3,2,6,.6);z-index:55;opacity:0;visibility:hidden;transition:.3s}
+  .cortina.aberta{opacity:1;visibility:visible}
+
+  /* perfil */
+  .perfil-topo{display:flex;align-items:center;gap:18px;margin-bottom:10px}
+  .perfil-topo .info{min-width:0}
+  .perfil-topo .info b{font-family:'Chakra Petch',sans-serif;font-size:19px;display:block;word-break:break-word}
+  .perfil-topo .info span{color:var(--sub);font-size:15px;word-break:break-all}
+  .trocar-foto{position:relative;flex:none;margin:0!important;cursor:pointer}
+  .trocar-foto .lapis{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#9333ea,#7c3aed);display:grid;place-items:center;font-size:15px;border:2px solid var(--card);pointer-events:none}
+  .compra{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:#0c0816;flex-wrap:wrap}
+  .compra .linha-item{border:0;padding:0;flex:1;min-width:180px}
+  .st{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid}
+  .st.ativo{color:var(--ok);border-color:rgba(74,222,128,.4)}
+  .st.bloqueado,.st.expirado{color:var(--erro);border-color:rgba(248,113,113,.4)}
+  .link-sair{display:block;text-align:center;margin-top:18px;color:var(--sub);cursor:pointer;background:none;border:0;width:100%;font-weight:600;padding:6px}
+  .link-sair:hover{color:var(--erro)}
+
+  /* avisos (toasts) */
+  .toasts{position:fixed;right:20px;bottom:20px;z-index:100;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none}
+  .toast{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:240px;max-width:360px;padding:14px 16px;border-radius:12px;background:rgba(20,13,36,.96);border:1px solid rgba(168,85,247,.5);box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 20px rgba(124,58,237,.25);font-weight:600;animation:toastEntra .35s cubic-bezier(.2,.9,.3,1.2);position:relative;overflow:hidden}
+  .toast.sai{animation:toastSai .3s ease forwards}
+  .toast .ti{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:14px;background:rgba(168,85,247,.2);color:var(--roxo2)}
+  .toast.ok .ti{background:rgba(74,222,128,.15);color:var(--ok)}
+  .toast.erro{border-color:rgba(248,113,113,.5)}
+  .toast.erro .ti{background:rgba(248,113,113,.15);color:var(--erro)}
+  .toast::after{content:"";position:absolute;left:0;bottom:0;height:3px;background:var(--roxo);animation:tempo var(--t,3.5s) linear forwards}
+  .toast.ok::after{background:var(--ok)}.toast.erro::after{background:var(--erro)}
+  @keyframes toastEntra{from{opacity:0;transform:translateX(40px)}}
+  @keyframes toastSai{to{opacity:0;transform:translateX(40px)}}
+  @keyframes tempo{from{width:100%}to{width:0}}
+
+  @media(max-width:820px){nav{display:none}}
+  @media(max-width:520px){
+    .wrap{padding:0 16px}
+    header .wrap{height:64px}.marca img{height:38px}
+    .ico-btn,.avatar{width:42px;height:42px}
+    #btnEntrar{padding:11px 14px}
+    .grade{grid-template-columns:1fr}
+    .janela{padding:24px 18px}
+    .qr{width:210px;height:210px}
+    .toasts{left:12px;right:12px;top:74px;bottom:auto;align-items:stretch}.toast{max-width:none}
+    @keyframes toastEntra{from{opacity:0;transform:translateY(-20px)}}
+    @keyframes toastSai{to{opacity:0;transform:translateY(-20px)}}
+  }
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="fundo-anim"><div class="orbe a"></div><div class="orbe b"></div></div>
 
 <header>
   <div class="wrap">
-    <a href="#" class="marca"><img src="img/logo.png" alt="IVZ STORE"></a>
+    <a href="#" class="marca" aria-label="IVZ STORE, início"><img src="img/logo.png" alt="IVZ STORE"></a>
     <nav>
       <a href="#apps">Apps</a>
       <a href="#como">Como funciona</a>
       <a href="#duvidas">Dúvidas</a>
     </nav>
-    <a href="#apps" class="btn cheio">Comprar</a>
+    <div class="direita">
+      <button class="ico-btn" id="btnCarrinho" aria-label="Abrir carrinho" onclick="abrirCarrinho()">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6"/></svg>
+        <span class="badge" id="qtdCarrinho" data-n="0">0</span>
+      </button>
+      <div id="areaConta"><button class="btn cheio" id="btnEntrar" onclick="abrirAuth('entrar')">Entrar</button></div>
+    </div>
   </div>
 </header>
 
 <div class="capa wrap">
-  <img src="img/logo.png" alt="IVZ STORE">
-  <h1>Apps para <span>PC</span> e <span>FiveM</span></h1>
-  <p>Mais FPS, menos travamento e ferramentas feitas para quem joga. Pague no PIX e receba seu acesso na hora.</p>
+  <img class="logo" src="img/logo.png" alt="IVZ STORE">
+  <h1>Apps para quem joga no PC e no FiveM</h1>
+  <p>Gravar clipes, liberar memória, limpar o disco, mudar a voz e corrigir o FiveM. Você paga no PIX e o acesso libera na hora.</p>
   <div class="acoes">
     <a href="#apps" class="btn cheio">Ver os apps</a>
     <a href="#como" class="btn">Como funciona</a>
   </div>
   <div class="selos">
-    <div>⚡ Entrega <b>automática</b></div>
-    <div>🔒 Licença <b>presa ao seu PC</b></div>
-    <div>💜 Suporte no <b>Discord</b></div>
+    <div class="selo">⚡ Entrega <b>automática</b></div>
+    <div class="selo">🔒 Licença <b>presa ao seu PC</b></div>
+    <div class="selo">💜 Suporte no <b>Discord</b></div>
   </div>
 </div>
 
 <section id="apps">
   <div class="wrap">
-    <div class="titulo">
-      <h2>NOSSOS APPS</h2>
-      <p>Escolha o seu e comece a usar em poucos minutos.</p>
-    </div>
+    <div class="titulo"><h2>Apps</h2><p>Escolha um ou vários e pague tudo num PIX só.</p></div>
     <div class="grade" id="grade"></div>
   </div>
 </section>
 
 <section id="como">
   <div class="wrap">
-    <div class="titulo"><h2>COMO FUNCIONA</h2></div>
+    <div class="titulo"><h2>Como funciona</h2></div>
     <div class="passos">
-      <div class="passo"><h4>Escolha o app</h4><p>Clique em Comprar no app que você quer.</p></div>
-      <div class="passo"><h4>Pague no PIX</h4><p>Escaneie o QR Code ou copie o código PIX no app do seu banco.</p></div>
-      <div class="passo"><h4>Receba o acesso</h4><p>Assim que o pagamento cair, seu usuário, sua senha e o link de download aparecem na tela.</p></div>
-      <div class="passo"><h4>Entre e jogue</h4><p>Instale, faça login e pronto. O acesso fica preso ao seu PC.</p></div>
+      <div class="passo"><h4>Crie sua conta</h4><p>Escolha um usuário e uma senha. Leva 10 segundos.</p></div>
+      <div class="passo"><h4>Monte o carrinho</h4><p>Coloque um ou mais apps no carrinho.</p></div>
+      <div class="passo"><h4>Pague no PIX</h4><p>Escaneie o QR Code ou use o copia e cola. A confirmação sai em segundos.</p></div>
+      <div class="passo"><h4>Entre e jogue</h4><p>Nos apps, entre com o <b>mesmo usuário e senha</b> do site.</p></div>
     </div>
   </div>
 </section>
 
 <section id="duvidas">
   <div class="wrap">
-    <div class="titulo"><h2>DÚVIDAS</h2></div>
+    <div class="titulo"><h2>Dúvidas</h2></div>
     <div class="faq">
-      <details><summary>Quanto tempo demora para receber?</summary><p>Na hora. Assim que o PIX é confirmado, o acesso aparece na tela.</p></details>
+      <details><summary>Quanto tempo demora para receber?</summary><p>Na hora. Assim que o PIX é confirmado, os apps aparecem em <b>Minhas compras</b>, no seu perfil.</p></details>
+      <details><summary>Qual usuário e senha uso nos apps?</summary><p>Os mesmos da sua conta do site. Se você trocar a senha no site, a dos apps muda junto.</p></details>
       <details><summary>Posso usar em outro computador?</summary><p>A licença fica presa ao PC onde você fez o primeiro login. Se trocar de PC, chame o suporte no Discord.</p></details>
-      <details><summary>Esqueci minha senha. E agora?</summary><p>Chame o suporte no Discord. A loja libera a criação de uma senha nova e o app pede para você criar na próxima vez que abrir.</p></details>
-      <details><summary>Como falo com o suporte?</summary><p>Pelo nosso <a href="https://discord.gg/S6QPSr87yB" target="_blank" rel="noopener" style="color:var(--roxo2)">Discord</a>: é só abrir um ticket.</p></details>
+      <details><summary>Esqueci minha senha. E agora?</summary><p>Chame o suporte no <a href="https://discord.gg/S6QPSr87yB" target="_blank" rel="noopener">Discord</a> que a gente te ajuda.</p></details>
+      <details><summary>Como falo com o suporte?</summary><p>Pelo nosso <a href="https://discord.gg/S6QPSr87yB" target="_blank" rel="noopener">Discord</a>: é só abrir um ticket.</p></details>
     </div>
   </div>
 </section>
@@ -192,136 +325,502 @@
 <footer>
   <div class="wrap">
     <img src="img/logo.png" alt="IVZ STORE">
-    <span>© 2026 IVZ STORE · Todos os direitos reservados</span>
-    <a href="https://discord.gg/S6QPSr87yB" id="linkDiscord" class="btn" target="_blank" rel="noopener">Discord</a>
+    <span>© 2026 IVZ STORE. Todos os direitos reservados.</span>
+    <a href="https://discord.gg/S6QPSr87yB" class="btn" target="_blank" rel="noopener">Discord</a>
   </div>
 </footer>
 
-<!-- janela de compra -->
-<div class="fundo" id="fundo">
-  <div class="janela">
-    <button class="fechar" onclick="fecharCompra()" aria-label="Fechar">×</button>
+<!-- carrinho -->
+<div class="cortina" id="cortina" onclick="fecharCarrinho()"></div>
+<aside class="gaveta" id="gaveta" aria-label="Carrinho">
+  <div class="cab"><h3>🛒 Carrinho</h3><button class="fechar" onclick="fecharCarrinho()" aria-label="Fechar">×</button></div>
+  <div class="lista" id="listaCarrinho"></div>
+  <div class="pe" id="peCarrinho">
+    <div class="total"><span>Total</span><b id="totalCarrinho">R$ 0,00</b></div>
+    <button class="btn cheio" onclick="irParaPagamento()">Finalizar compra</button>
+  </div>
+</aside>
 
-    <div id="etapaDados">
+<!-- entrar / criar conta -->
+<div class="fundo" id="janAuth" onclick="if(event.target===this)fechar('janAuth')">
+  <div class="janela" role="dialog" aria-modal="true" aria-labelledby="authTitulo">
+    <button class="fechar" onclick="fechar('janAuth')" aria-label="Fechar">×</button>
+    <h3 id="authTitulo">Entrar</h3>
+    <div class="sub" id="authSub">Bem-vindo de volta à IVZ STORE.</div>
+    <div class="abas"><button type="button" id="abaEntrar" onclick="trocarAuth('entrar')">Entrar</button><button type="button" id="abaCriar" onclick="trocarAuth('criar')">Criar conta</button></div>
+
+    <form id="formEntrar" onsubmit="entrar(event)">
+      <label for="eLogin">Usuário ou e-mail</label>
+      <input id="eLogin" autocomplete="username" required>
+      <label for="eSenha">Senha</label>
+      <input id="eSenha" type="password" autocomplete="current-password" required>
+      <div class="erro" id="eErro"></div>
+      <button class="btn cheio" type="submit">Entrar</button>
+    </form>
+
+    <form id="formCriar" onsubmit="criarConta(event)" hidden>
+      <label for="cUsuario">Usuário</label>
+      <input id="cUsuario" maxlength="20" autocomplete="username" required placeholder="ex: joao123">
+      <div class="dica">É com ele que você entra nos apps. Letras e números, sem espaço.</div>
+      <label for="cEmail">E-mail</label>
+      <input id="cEmail" type="email" autocomplete="email" required placeholder="voce@email.com">
+      <label for="cSenha">Senha</label>
+      <input id="cSenha" type="password" minlength="6" autocomplete="new-password" required placeholder="mínimo 6 caracteres">
+      <label for="cSenha2">Repita a senha</label>
+      <input id="cSenha2" type="password" minlength="6" autocomplete="new-password" required>
+      <div class="erro" id="cErro"></div>
+      <button class="btn cheio" type="submit">Criar conta</button>
+    </form>
+  </div>
+</div>
+
+<!-- pagamento -->
+<div class="fundo" id="janPag" onclick="if(event.target===this)fechar('janPag')">
+  <div class="janela" role="dialog" aria-modal="true">
+    <button class="fechar" onclick="fechar('janPag')" aria-label="Fechar">×</button>
+
+    <div id="pResumo" class="etapa">
       <h3>Finalizar compra</h3>
-      <div class="resumo"><span id="nomeApp"></span> · <b id="precoApp"></b></div>
-      <label for="usuario">Escolha seu usuário</label>
-      <input id="usuario" maxlength="20" autocomplete="off" placeholder="ex: joao123">
-      <div class="dica">Use esse usuário para entrar no app.</div>
-      <label for="email">Seu e-mail</label>
-      <input id="email" type="email" placeholder="voce@email.com">
-      <div class="dica">Para enviar o comprovante e o acesso.</div>
-      <div class="erro" id="erro"></div>
-      <button class="btn cheio" onclick="gerarPix()">Gerar PIX</button>
+      <div class="sub">Confira seu pedido. O pagamento é por PIX.</div>
+      <div id="pItens"></div>
+      <div class="total"><span>Total</span><b id="pTotal"></b></div>
+      <div class="aviso">Nos apps, você vai entrar com o usuário <b id="pUsuario"></b> e a senha do site.</div>
+      <div class="erro" id="pErro"></div>
+      <button class="btn cheio acao" id="btnGerarPix" onclick="gerarPix()">Gerar PIX</button>
     </div>
 
-    <div id="etapaPix" class="pix" hidden>
-      <h3>Pague com PIX</h3>
-      <div class="resumo"><span id="nomeApp2"></span> · <b id="precoApp2"></b></div>
-      <div class="qr" id="qr">QR Code do PIX</div>
-      <div class="copia"><input id="codigoPix" readonly><button class="btn" onclick="copiarPix()">Copiar</button></div>
-      <div class="aguardando"><div class="roda"></div>Aguardando pagamento…</div>
+    <div id="pPix" class="etapa pix" hidden>
+      <h3 style="padding:0">Pague com PIX</h3>
+      <div class="sub">Escaneie com o app do seu banco. Total: <b id="pValor"></b></div>
+      <div class="qr" id="qr"></div>
+      <div class="copia"><input id="codigoPix" readonly aria-label="PIX copia e cola"><button class="btn cheio" type="button" onclick="copiarPix()">Copiar</button></div>
+      <div class="aguardando"><span class="roda"></span>Aguardando pagamento…</div>
+      <div class="dica" style="margin-top:10px">Pode fechar esta janela: quando o PIX cair, seus apps aparecem em Minhas compras.</div>
     </div>
 
-    <div id="etapaPronto" hidden>
-      <h3>✔ Pagamento confirmado!</h3>
-      <div class="resumo">Guarde seus dados de acesso:</div>
-      <label>Usuário</label><input id="fimUsuario" readonly>
-      <label>Senha</label><input id="fimSenha" readonly>
-      <a class="btn cheio" id="fimDownload" href="#" target="_blank" rel="noopener">Baixar o app</a>
+    <div id="pPronto" class="etapa pix" hidden>
+      <div class="pronto-ic">✔</div>
+      <h3 style="padding:0">Pagamento confirmado!</h3>
+      <div class="sub">Seus apps já estão liberados.</div>
+      <div id="pEntregues" style="text-align:left"></div>
+      <div class="aviso">Entre nos apps com o seu usuário e a <b>mesma senha do site</b>.</div>
+      <button class="btn cheio acao" onclick="fechar('janPag');abrirPerfil('compras')">Ver minhas compras</button>
     </div>
   </div>
 </div>
 
+<!-- perfil -->
+<div class="fundo" id="janPerfil" onclick="if(event.target===this)fechar('janPerfil')">
+  <div class="janela larga" role="dialog" aria-modal="true">
+    <button class="fechar" onclick="fechar('janPerfil')" aria-label="Fechar">×</button>
+    <div class="perfil-topo">
+      <label class="trocar-foto" title="Trocar foto">
+        <span class="avatar grande" id="perfilAvatar"></span><span class="lapis">📷</span>
+        <input type="file" id="arquivoFoto" accept="image/png,image/jpeg,image/webp" hidden onchange="trocarFoto(this)">
+      </label>
+      <div class="info"><b id="perfilNome"></b><span id="perfilEmail"></span></div>
+    </div>
+    <div class="abas">
+      <button type="button" id="abaP-perfil" onclick="abaPerfil('perfil')">Perfil</button>
+      <button type="button" id="abaP-senha" onclick="abaPerfil('senha')">Senha</button>
+      <button type="button" id="abaP-compras" onclick="abaPerfil('compras')">Minhas compras</button>
+    </div>
+
+    <form id="pfPerfil" class="etapa" onsubmit="salvarPerfil(event)">
+      <label for="pfNome">Nome que aparece no site</label>
+      <input id="pfNome" maxlength="30">
+      <label for="pfUsuario">Usuário (para entrar nos apps)</label>
+      <input id="pfUsuario" readonly>
+      <div class="dica">Clique na sua foto lá em cima para trocar. <a href="#" onclick="tirarFoto(event)">Tirar foto</a></div>
+      <button class="btn cheio" type="submit">Salvar</button>
+    </form>
+
+    <form id="pfSenha" class="etapa" onsubmit="trocarSenha(event)" hidden>
+      <label for="sAtual">Senha atual</label>
+      <input id="sAtual" type="password" autocomplete="current-password" required>
+      <label for="sNova">Nova senha</label>
+      <input id="sNova" type="password" minlength="6" autocomplete="new-password" required>
+      <label for="sNova2">Repita a nova senha</label>
+      <input id="sNova2" type="password" minlength="6" autocomplete="new-password" required>
+      <div class="dica">A senha dos apps que você comprou muda junto.</div>
+      <div class="erro" id="sErro"></div>
+      <button class="btn cheio" type="submit">Trocar senha</button>
+    </form>
+
+    <div id="pfCompras" class="etapa" hidden></div>
+
+    <button class="link-sair" type="button" onclick="sair()">Sair da conta</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
 <script>
-/* ======= CONFIGURAÇÃO (o Claude edita aqui) ======= */
-// aberto pelo arquivo (file://) = modo de demonstração; no ar = conversa com a API
-const API = location.protocol === "file:" ? "" : "/loja/api";
-const DISCORD = "https://discord.gg/S6QPSr87yB";   // link do Discord da loja
+/* ================= CONFIGURAÇÃO ================= */
+// no endereço da própria API usa caminho curto; em ivz-store.onrender.com chama a API pelo endereço completo
+const NA_API = /(^|\.)ivz-keys-api\.onrender\.com$/.test(location.hostname) || ["127.0.0.1","localhost"].includes(location.hostname);
+const API = NA_API ? "/loja/api" : "https://ivz-keys-api.onrender.com/loja/api";
+const DISCORD = "https://discord.gg/S6QPSr87yB";
 
 const APPS = [
-  {id:"clip",      nome:"IVZ CLIP",       icone:"🎬", tag:"Gravação",   preco:50, desc:"Grava a tela e o jogo e salva os últimos momentos em clipe com um atalho.", itens:["Clipe dos últimos momentos com um atalho","Escolha a qualidade e a duração","Grava o áudio do jogo"]},
+  {id:"clip",      nome:"IVZ CLIP",       icone:"🎬", tag:"Gravação",    preco:50, desc:"Grava a tela e o jogo e salva os últimos momentos em clipe com um atalho.", itens:["Clipe dos últimos momentos com um atalho","Escolha a qualidade e a duração","Grava o áudio do jogo"]},
   {id:"reduct",    nome:"IVZ REDUCT",     icone:"⚡", tag:"Memória RAM", preco:50, desc:"Mostra o uso de RAM em tempo real e limpa a memória sozinho quando passa do limite.", itens:["Uso de RAM ao vivo","Limpeza automática no limite que você escolhe","Fica quietinho na bandeja do Windows"]},
-  {id:"storage",   nome:"IVZ STORAGE",    icone:"💾", tag:"Limpeza",    preco:50, desc:"Analisa seus discos e mostra o que está ocupando espaço.", itens:["Acha arquivos grandes","Acha arquivos duplicados","Limpeza inteligente"]},
-  {id:"vozia",     nome:"IVZ VOZ IA",     icone:"🎙️", tag:"Voz",        preco:50, desc:"Muda a sua voz em tempo real no microfone, para o Discord ou o jogo.", itens:["Vozes: Homem grave, Mulher e Criança","Calibração e redução de ruído","Precisa do VB-CABLE (gratuito)"]},
-  {id:"crosshair", nome:"IVZ CROSSHAIR",  icone:"🎯", tag:"Mira",       preco:50, desc:"Coloca uma mira personalizada por cima do jogo.", itens:["Mira do seu jeito","Funciona por cima do jogo","Liga e desliga no F8"]},
-  {id:"fivemfix",  nome:"IVZ FIVEM FIX",  icone:"🔧", tag:"FiveM",      preco:50, desc:"Limpa o cache e os temporários do FiveM sem apagar o GTA nem suas configurações.", itens:["Limpa cache e temporários","Não mexe no GTA nem nas configurações","Fecha processos travados"]},
+  {id:"storage",   nome:"IVZ STORAGE",    icone:"💾", tag:"Limpeza",     preco:50, desc:"Analisa seus discos e mostra o que está ocupando espaço.", itens:["Acha arquivos grandes","Acha arquivos duplicados","Limpeza inteligente"]},
+  {id:"vozia",     nome:"IVZ VOZ IA",     icone:"🎙️", tag:"Voz",         preco:50, desc:"Muda a sua voz em tempo real no microfone, para o Discord ou o jogo.", itens:["Vozes: Homem grave, Mulher e Criança","Calibração e redução de ruído","Precisa do VB-CABLE (gratuito)"]},
+  {id:"crosshair", nome:"IVZ CROSSHAIR",  icone:"🎯", tag:"Mira",        preco:50, desc:"Coloca uma mira personalizada por cima do jogo.", itens:["Mira do seu jeito","Funciona por cima do jogo","Liga e desliga no F8"]},
+  {id:"fivemfix",  nome:"IVZ FIVEM FIX",  icone:"🔧", tag:"FiveM",       preco:50, desc:"Limpa o cache e os temporários do FiveM sem apagar o GTA nem suas configurações.", itens:["Limpa cache e temporários","Não mexe no GTA nem nas configurações","Fecha processos travados"]},
 ];
-/* ================================================= */
+/* ================================================ */
 
-const reais = v => v ? v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "R$ --,--";
-document.getElementById("linkDiscord").href = DISCORD;
-
-function desenharApps(){
-document.getElementById("grade").innerHTML = APPS.map(a => `
-  <div class="card">
-    <div class="icone">${a.icone}</div>
-    <h3>${a.nome}</h3>
-    <span class="tag">${a.tag}</span>
-    <p>${a.desc}</p>
-    <ul>${a.itens.map(i=>`<li>${i}</li>`).join("")}</ul>
-    <div class="preco"><b>${reais(a.preco)}</b><small>pagamento único</small></div>
-    <button class="btn cheio" onclick="abrirCompra('${a.id}')">Comprar</button>
-  </div>`).join("");
-}
-desenharApps();
-// os preços de verdade vêm da API (o navegador nunca decide o preço)
-if(API) fetch(API + "/catalogo").then(r => r.json()).then(c => {
-  APPS.forEach(a => { if(c.apps[a.id]) a.preco = c.apps[a.id].preco; });
-  desenharApps();
-}).catch(()=>{});
-
-let atual = null, verificador = null;
 const $ = id => document.getElementById(id);
-const etapa = n => ["etapaDados","etapaPix","etapaPronto"].forEach(e => $(e).hidden = e !== n);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reais = v => (+v || 0).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+const app = id => APPS.find(a => a.id === id);
+const lerLS = (k, padrao) => { try{ return JSON.parse(localStorage.getItem(k)) ?? padrao; }catch(e){ return padrao; } };
 
-function abrirCompra(id){
-  atual = APPS.find(a => a.id === id);
-  $("nomeApp").textContent = $("nomeApp2").textContent = atual.nome;
-  $("precoApp").textContent = $("precoApp2").textContent = reais(atual.preco);
-  $("erro").textContent = "";
-  etapa("etapaDados");
-  $("fundo").classList.add("aberto");
+let token = localStorage.getItem("ivz_token") || "";
+let conta = null, meus = [];
+let carrinho = [...new Set(lerLS("ivz_carrinho", []))].filter(id => app(id));
+let depoisDoLogin = null, verificador = null;
+
+/* ---------- conversa com a API ---------- */
+async function api(caminho, corpo){
+  const op = {method: corpo ? "POST" : "GET", headers: {}};
+  if(corpo){ op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
+  if(token) op.headers["Authorization"] = "Bearer " + token;
+  let r;
+  try{ r = await fetch(API + caminho, op); }
+  catch(e){ throw new Error("Sem conexão com a loja. Confira sua internet."); }
+  const d = await r.json().catch(() => ({}));
+  if(r.status === 401 && token) sairLocal();   // a mensagem de erro da própria ação já explica
+  if(!r.ok){
+    throw new Error(typeof d.detail === "string" ? d.detail
+      : Array.isArray(d.detail) ? "Confira os dados digitados." : "Algo deu errado. Tente de novo.");
+  }
+  return d;
 }
-function fecharCompra(){ $("fundo").classList.remove("aberto"); clearInterval(verificador); }
 
-async function gerarPix(){
-  const usuario = $("usuario").value.trim(), email = $("email").value.trim();
-  if(!/^[a-zA-Z0-9_.-]{3,20}$/.test(usuario)) return $("erro").textContent = "Usuário: de 3 a 20 letras ou números, sem espaço.";
-  if(!/^\S+@\S+\.\S+$/.test(email)) return $("erro").textContent = "Digite um e-mail válido.";
-  $("erro").textContent = "";
+/* ---------- avisos ---------- */
+function toast(msg, tipo = "info", tempo = 3500){
+  const t = document.createElement("div");
+  t.className = "toast " + tipo;
+  t.style.setProperty("--t", tempo + "ms");
+  t.innerHTML = `<span class="ti">${tipo === "ok" ? "✔" : tipo === "erro" ? "!" : "i"}</span><span>${esc(msg)}</span>`;
+  $("toasts").appendChild(t);
+  const some = () => { if(t.classList.contains("sai")) return; t.classList.add("sai"); setTimeout(() => t.remove(), 300); };
+  t.onclick = some; setTimeout(some, tempo);
+  while($("toasts").children.length > 3) $("toasts").firstChild.remove();
+}
 
-  if(!API){ // demonstração
-    $("codigoPix").value = "00020126...DEMONSTRACAO";
-    etapa("etapaPix");
-    verificador = setTimeout(() => mostrarPronto({usuario, senha:"(gerada na compra)", download:"#"}), 4000);
+/* ---------- janelas ---------- */
+function travar(){ document.body.classList.toggle("travado", !!document.querySelector(".fundo.aberto") || $("gaveta").classList.contains("aberta")); }
+function abrir(id){ $(id).classList.add("aberto"); travar(); }
+function fechar(id){
+  $(id).classList.remove("aberto"); travar();
+  if(id === "janAuth") depoisDoLogin = null;
+}
+document.addEventListener("keydown", e => {
+  if(e.key !== "Escape") return;
+  const aberta = [...document.querySelectorAll(".fundo.aberto")].pop();
+  if(aberta) fechar(aberta.id); else fecharCarrinho();
+});
+function carregando(botao, sim){
+  if(!botao) return;
+  if(sim){ botao.dataset.txt = botao.innerHTML; botao.innerHTML = '<span class="roda"></span>'; botao.disabled = true; }
+  else { if(botao.dataset.txt) botao.innerHTML = botao.dataset.txt; botao.disabled = false; }
+}
+
+/* ---------- apps ---------- */
+function desenharApps(){
+  $("grade").innerHTML = APPS.map(a => {
+    const meu = meus.includes(a.id), noCarrinho = carrinho.includes(a.id);
+    const botoes = meu
+      ? `<button class="btn ok inteiro" onclick="abrirPerfil('compras')">Ver em Minhas compras</button>`
+      : `<button class="btn cheio" onclick="comprarAgora('${a.id}')">Comprar agora</button>
+         <button class="btn" onclick="${noCarrinho ? "abrirCarrinho()" : `addCarrinho('${a.id}')`}">${noCarrinho ? "No carrinho (abrir)" : "Adicionar ao carrinho"}</button>`;
+    return `<div class="card ${meu ? "meu" : ""}" data-id="${a.id}">
+      <div class="topo"><div class="icone">${a.icone}</div>${meu ? '<span class="selo-meu">Seu</span>' : ""}</div>
+      <h3>${a.nome}</h3><span class="tag">${a.tag}</span><p>${a.desc}</p>
+      <ul>${a.itens.map(x => `<li>${x}</li>`).join("")}</ul>
+      <div class="preco"><b>${reais(a.preco)}</b><small>pagamento único</small></div>
+      <div class="botoes">${botoes}</div></div>`;
+  }).join("");
+}
+
+/* ---------- carrinho ---------- */
+function salvarCarrinho(animar){
+  localStorage.setItem("ivz_carrinho", JSON.stringify(carrinho));
+  const n = carrinho.length, b = $("qtdCarrinho");
+  b.textContent = n; b.dataset.n = n;
+  if(animar){ b.classList.remove("pula"); void b.offsetWidth; b.classList.add("pula"); }
+  desenharCarrinho(); desenharApps();
+}
+function addCarrinho(id, quieto){
+  if(meus.includes(id)) return toast("Você já tem o " + app(id).nome + ".", "info");
+  if(carrinho.includes(id)) return;
+  carrinho.push(id); salvarCarrinho(true);
+  if(!quieto) toast("Adicionado ao carrinho: " + app(id).nome, "ok", 2500);
+}
+function tirarCarrinho(id){ carrinho = carrinho.filter(x => x !== id); salvarCarrinho(true); }
+function totalCarrinho(){ return carrinho.reduce((s, id) => s + app(id).preco, 0); }
+function linhaItem(id, comTirar){
+  const a = app(id);
+  return `<div class="linha-item"><div class="ic">${a.icone}</div><div class="nm">${a.nome}<small>${a.tag}</small></div>
+    <div class="vl">${reais(a.preco)}</div>${comTirar ? `<button class="tirar" title="Tirar do carrinho" aria-label="Tirar ${a.nome}" onclick="tirarCarrinho('${id}')">🗑</button>` : ""}</div>`;
+}
+function desenharCarrinho(){
+  $("listaCarrinho").innerHTML = carrinho.length ? carrinho.map(id => linhaItem(id, true)).join("")
+    : `<div class="vazio"><div class="ic">🛒</div>Seu carrinho está vazio.<br><a href="#apps" onclick="fecharCarrinho()">Ver os apps</a></div>`;
+  $("peCarrinho").hidden = !carrinho.length;
+  $("totalCarrinho").textContent = reais(totalCarrinho());
+}
+function abrirCarrinho(){ desenharCarrinho(); $("gaveta").classList.add("aberta"); $("cortina").classList.add("aberta"); travar(); }
+function fecharCarrinho(){ $("gaveta").classList.remove("aberta"); $("cortina").classList.remove("aberta"); travar(); }
+function comprarAgora(id){ addCarrinho(id, true); irParaPagamento(); }
+
+function irParaPagamento(){
+  if(!carrinho.length) return toast("Seu carrinho está vazio.", "info");
+  fecharCarrinho();
+  if(!conta){
+    abrirAuth("criar", "Crie sua conta para finalizar a compra. Já tem? Clique em Entrar.");
+    depoisDoLogin = irParaPagamento;
     return;
   }
+  $("pItens").innerHTML = carrinho.map(id => linhaItem(id, false)).join("");
+  $("pTotal").textContent = reais(totalCarrinho());
+  $("pUsuario").textContent = conta.usuario;
+  $("pErro").textContent = "";
+  mostrarEtapa("pResumo");
+  abrir("janPag");
+}
+function mostrarEtapa(id){ ["pResumo","pPix","pPronto"].forEach(e => $(e).hidden = e !== id); }
+
+/* ---------- PIX ---------- */
+async function gerarPix(){
+  const b = $("btnGerarPix"); $("pErro").textContent = "";
+  carregando(b, true);
   try{
-    const r = await fetch(API + "/criar_pagamento", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({produto: atual.id, usuario, email})});
-    const d = await r.json();
-    if(!r.ok) return $("erro").textContent = (typeof d.detail === "string" && d.detail) || "Não foi possível gerar o PIX.";
-    $("qr").innerHTML = d.qr_base64 ? `<img alt="QR Code PIX" src="data:image/png;base64,${d.qr_base64}">` : "Use o PIX copia e cola abaixo";
+    const d = await api("/criar_pagamento", {itens: carrinho});
+    $("qr").innerHTML = d.qr_base64 ? `<img alt="QR Code do PIX" src="data:image/png;base64,${esc(d.qr_base64)}">` : "Use o PIX copia e cola abaixo";
     $("codigoPix").value = d.copia_cola;
-    etapa("etapaPix");
-    verificador = setInterval(async () => {
-      try{
-        const s = await (await fetch(API + "/status/" + encodeURIComponent(d.id))).json();
-        if(s.pago){ clearInterval(verificador); mostrarPronto(s); }
-        else if(s.status === "cancelado"){ clearInterval(verificador); etapa("etapaDados"); $("erro").textContent = "O PIX expirou ou foi cancelado. Gere outro."; }
-      }catch(e){}
-    }, 4000);
-  }catch(e){ $("erro").textContent = "Sem conexão com a loja. Tente de novo."; }
+    $("pValor").textContent = reais(d.valor);
+    mostrarEtapa("pPix");
+    acompanhar(d.id);
+  }catch(e){ $("pErro").textContent = e.message; }
+  finally{ carregando(b, false); }
 }
-function mostrarPronto(s){
-  $("fimUsuario").value = s.usuario; $("fimSenha").value = s.senha;
-  if(s.download){ $("fimDownload").href = s.download; $("fimDownload").textContent = "Baixar o app"; }
-  else { $("fimDownload").href = DISCORD; $("fimDownload").textContent = "Pegar o download no Discord"; }
-  etapa("etapaPronto");
+function acompanhar(id){
+  clearInterval(verificador);
+  const inicio = Date.now();
+  let ocupado = false;
+  verificador = setInterval(async () => {
+    if(Date.now() - inicio > 40 * 60 * 1000) return clearInterval(verificador);
+    if(ocupado) return; ocupado = true;
+    try{
+      const s = await api("/status/" + encodeURIComponent(id));
+      if(s.pago){ clearInterval(verificador); await pagamentoConfirmado(s); }
+      else if(s.status === "cancelado"){
+        clearInterval(verificador);
+        toast("O PIX expirou ou foi cancelado. Gere outro.", "erro", 5000);
+        if($("janPag").classList.contains("aberto")) mostrarEtapa("pResumo");
+      }
+    }catch(e){}
+    finally{ ocupado = false; }
+  }, 4000);
 }
-function copiarPix(){ navigator.clipboard.writeText($("codigoPix").value); }
-$("fundo").addEventListener("click", e => { if(e.target.id === "fundo") fecharCompra(); });
+async function pagamentoConfirmado(s){
+  const ids = s.itens.map(i => i.id);
+  carrinho = carrinho.filter(id => !ids.includes(id));
+  await atualizarConta();
+  salvarCarrinho();
+  $("pEntregues").innerHTML = s.itens.map(i => `<div class="linha-item"><div class="ic">${app(i.id)?.icone || "✔"}</div>
+    <div class="nm">${esc(i.produto)}<small>Usuário nos apps: ${esc(i.usuario_app)}</small></div>
+    <a class="btn pequeno" target="_blank" rel="noopener" href="${esc(i.download || DISCORD)}">${i.download ? "Baixar" : "Download"}</a></div>`).join("");
+  mostrarEtapa("pPronto");
+  if(!$("janPag").classList.contains("aberto")) abrir("janPag");
+  toast("Pagamento confirmado! Seus apps foram liberados.", "ok", 6000);
+}
+async function copiarPix(){
+  const campo = $("codigoPix");
+  try{ await navigator.clipboard.writeText(campo.value); }
+  catch(e){ campo.select(); document.execCommand("copy"); }
+  toast("Código PIX copiado!", "ok", 2500);
+}
+
+/* ---------- entrar / criar conta ---------- */
+function abrirAuth(qual, msg){
+  trocarAuth(qual, msg); abrir("janAuth");
+  setTimeout(() => $(qual === "criar" ? "cUsuario" : "eLogin").focus(), 250);
+}
+function trocarAuth(qual, msg){
+  const criar = qual === "criar";
+  $("formCriar").hidden = !criar; $("formEntrar").hidden = criar;
+  $("abaCriar").classList.toggle("ativa", criar); $("abaEntrar").classList.toggle("ativa", !criar);
+  $("authTitulo").textContent = criar ? "Criar conta" : "Entrar";
+  $("authSub").textContent = msg || (criar ? "O usuário e a senha da sua conta valem também nos apps." : "Bem-vindo de volta à IVZ STORE.");
+  $("eErro").textContent = $("cErro").textContent = "";
+}
+async function entrar(ev){
+  ev.preventDefault();
+  const b = $("formEntrar").querySelector("button[type=submit]"); $("eErro").textContent = "";
+  carregando(b, true);
+  try{ logado(await api("/conta/entrar", {login: $("eLogin").value.trim(), senha: $("eSenha").value})); }
+  catch(e){ $("eErro").textContent = e.message; }
+  finally{ carregando(b, false); }
+}
+async function criarConta(ev){
+  ev.preventDefault();
+  const b = $("formCriar").querySelector("button[type=submit]"), erro = $("cErro");
+  const usuario = $("cUsuario").value.trim(), email = $("cEmail").value.trim(), s1 = $("cSenha").value, s2 = $("cSenha2").value;
+  erro.textContent = "";
+  if(!/^[a-zA-Z0-9_.-]{3,20}$/.test(usuario)) return erro.textContent = "Usuário: de 3 a 20 letras ou números, sem espaço.";
+  if(s1.length < 6) return erro.textContent = "A senha precisa ter pelo menos 6 caracteres.";
+  if(s1 !== s2) return erro.textContent = "As duas senhas não são iguais.";
+  carregando(b, true);
+  try{ logado(await api("/conta/registrar", {usuario, email, senha: s1}), true); }
+  catch(e){ erro.textContent = e.message; }
+  finally{ carregando(b, false); }
+}
+function logado(d, novo){
+  token = d.token; localStorage.setItem("ivz_token", token);
+  aplicarConta(d);
+  ["eSenha","cSenha","cSenha2"].forEach(i => $(i).value = "");
+  const seguir = depoisDoLogin;
+  fechar("janAuth");
+  toast(novo ? "Conta criada! Bem-vindo, " + conta.nome + "." : "Olá, " + conta.nome + "!", "ok");
+  if(seguir) setTimeout(seguir, 250);
+}
+function aplicarConta(d){
+  conta = d.conta; conta.produtos = d.produtos || []; meus = conta.produtos.map(p => p.id);
+  if(carrinho.some(id => meus.includes(id))){
+    carrinho = carrinho.filter(id => !meus.includes(id));
+    toast("Tiramos do carrinho o que você já tem.", "info");
+  }
+  salvarCarrinho(); desenharTopo();
+}
+async function atualizarConta(){
+  if(!token) return;
+  try{ aplicarConta(await api("/conta/eu")); }catch(e){}
+}
+function htmlAvatar(c){
+  return c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc((c.nome || c.usuario || "?").trim().charAt(0).toUpperCase());
+}
+function desenharTopo(){
+  $("areaConta").innerHTML = conta
+    ? `<button class="avatar" title="${esc(conta.nome)}" aria-label="Abrir meu perfil" onclick="abrirPerfil()">${htmlAvatar(conta)}</button>`
+    : `<button class="btn cheio" id="btnEntrar" onclick="abrirAuth('entrar')">Entrar</button>`;
+}
+function sairLocal(){
+  token = ""; conta = null; meus = [];
+  localStorage.removeItem("ivz_token");
+  clearInterval(verificador);
+  desenharTopo(); desenharApps();
+  ["janPerfil","janPag"].forEach(j => $(j).classList.contains("aberto") && fechar(j));
+}
+async function sair(){
+  try{ await api("/conta/sair", {}); }catch(e){}
+  sairLocal(); toast("Você saiu da conta.", "info");
+}
+
+/* ---------- perfil ---------- */
+function preencherPerfil(){
+  $("perfilAvatar").innerHTML = htmlAvatar(conta);
+  $("perfilNome").textContent = conta.nome;
+  $("perfilEmail").textContent = conta.email;
+  $("pfUsuario").value = conta.usuario;
+}
+function abrirPerfil(aba){
+  if(!conta) return abrirAuth("entrar");
+  preencherPerfil(); $("pfNome").value = conta.nome;
+  abaPerfil(aba || "perfil");
+  abrir("janPerfil");
+  atualizarConta().then(() => { if(conta){ preencherPerfil(); if(!$("pfCompras").hidden) desenharCompras(); } });
+}
+function abaPerfil(qual){
+  ["perfil","senha","compras"].forEach(a => {
+    $("abaP-" + a).classList.toggle("ativa", a === qual);
+    $("pf" + a.charAt(0).toUpperCase() + a.slice(1)).hidden = a !== qual;
+  });
+  $("sErro").textContent = "";
+  if(qual === "compras") desenharCompras();
+}
+function desenharCompras(){
+  const ps = conta?.produtos || [];
+  $("pfCompras").innerHTML = ps.length ? ps.map(p => {
+    const a = app(p.id) || {icone:"📦"};
+    const data = p.desde ? new Date(p.desde).toLocaleDateString("pt-BR") : "";
+    const st = p.status === "ativo" ? "Ativo" : p.status === "bloqueado" ? "Bloqueado" : "Expirado";
+    return `<div class="compra"><div class="linha-item"><div class="ic">${a.icone}</div>
+      <div class="nm">${esc(p.produto)}<small>Usuário: ${esc(p.usuario_app)}${data ? ", desde " + data : ""}</small></div></div>
+      <span class="st ${esc(p.status)}">${st}</span>
+      <a class="btn pequeno" target="_blank" rel="noopener" href="${esc(p.download || DISCORD)}">${p.download ? "Baixar" : "Download"}</a></div>`;
+  }).join("") : `<div class="vazio"><div class="ic">📦</div>Você ainda não comprou nenhum app.<br><a href="#apps" onclick="fechar('janPerfil')">Ver os apps</a></div>`;
+}
+async function salvarPerfil(ev){
+  ev.preventDefault();
+  const b = $("pfPerfil").querySelector("button[type=submit]");
+  carregando(b, true);
+  try{
+    const d = await api("/conta/perfil", {nome: $("pfNome").value});
+    Object.assign(conta, d.conta); desenharTopo(); preencherPerfil(); $("pfNome").value = conta.nome;
+    toast("Perfil salvo!", "ok");
+  }catch(e){ toast(e.message, "erro"); }
+  finally{ carregando(b, false); }
+}
+function reduzirFoto(arquivo){
+  return new Promise((ok, falha) => {
+    const img = new Image(), url = URL.createObjectURL(arquivo);
+    img.onload = () => {
+      const lado = 160, c = document.createElement("canvas"); c.width = c.height = lado;
+      const m = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", .85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); falha(new Error("Não consegui abrir essa imagem.")); };
+    img.src = url;
+  });
+}
+async function trocarFoto(input){
+  const f = input.files[0]; input.value = "";
+  if(!f) return;
+  if(f.size > 15 * 1024 * 1024) return toast("Imagem muito grande (máximo 15 MB).", "erro");
+  try{
+    const d = await api("/conta/perfil", {avatar: await reduzirFoto(f)});
+    Object.assign(conta, d.conta); preencherPerfil(); desenharTopo();
+    toast("Foto atualizada!", "ok");
+  }catch(e){ toast(e.message, "erro"); }
+}
+async function tirarFoto(ev){
+  ev.preventDefault();
+  if(!conta.avatar) return toast("Você está sem foto.", "info");
+  try{
+    const d = await api("/conta/perfil", {avatar: ""});
+    Object.assign(conta, d.conta); preencherPerfil(); desenharTopo();
+    toast("Foto removida.", "info");
+  }catch(e){ toast(e.message, "erro"); }
+}
+async function trocarSenha(ev){
+  ev.preventDefault();
+  const b = $("pfSenha").querySelector("button[type=submit]"), erro = $("sErro");
+  erro.textContent = "";
+  if($("sNova").value.length < 6) return erro.textContent = "A nova senha precisa ter pelo menos 6 caracteres.";
+  if($("sNova").value !== $("sNova2").value) return erro.textContent = "As duas senhas novas não são iguais.";
+  carregando(b, true);
+  try{
+    await api("/conta/senha", {atual: $("sAtual").value, nova: $("sNova").value});
+    ["sAtual","sNova","sNova2"].forEach(i => $(i).value = "");
+    toast("Senha trocada! Use a nova também nos apps.", "ok", 5000);
+  }catch(e){ erro.textContent = e.message; }
+  finally{ carregando(b, false); }
+}
+
+/* ---------- começo ---------- */
+salvarCarrinho();
+fetch(API + "/catalogo").then(r => r.json()).then(c => {
+  APPS.forEach(a => { if(c.apps && c.apps[a.id]) a.preco = c.apps[a.id].preco; });
+  desenharApps(); desenharCarrinho();
+}).catch(() => {});
+atualizarConta();
 </script>
 </body>
 </html>
