@@ -68,11 +68,13 @@ logs = db["logs"]
 async def lifespan(app: FastAPI):
     try:
         keys.create_index([("key", ASCENDING)], unique=True)
-        # usuário único só quando existe (keys geradas em lote ainda não têm usuário)
+        # usuário único POR PRODUTO (o mesmo nome pode existir no CLIP e no FiveM Fix, mas não 2x no mesmo produto).
+        # Só vale quando a key já tem dono (keys geradas em lote ainda não têm usuário).
         idx = keys.index_information().get("cliente_usuario_1")
-        if idx and "partialFilterExpression" not in idx:
-            keys.drop_index("cliente_usuario_1")
-        keys.create_index([("cliente_usuario", ASCENDING)], unique=True, name="cliente_usuario_1",
+        if idx:
+            keys.drop_index("cliente_usuario_1")          # índice antigo: usuário único em TODOS os produtos
+        keys.create_index([("cliente_usuario", ASCENDING), ("produto", ASCENDING)], unique=True,
+                          name="cliente_usuario_produto_1",
                           partialFilterExpression={"cliente_usuario": {"$type": "string"}})
         logs.create_index([("ts", ASCENDING)], expireAfterSeconds=90 * 24 * 3600)  # logs somem em 90 dias
         log.info("MongoDB conectado e índices OK.")
@@ -221,6 +223,25 @@ def status_efetivo(d: dict) -> str:
 def norm_produto(p) -> str:
     """Nome do produto padronizado (ex.: 'ivz clip ' -> 'IVZ CLIP'). Vazio = sem produto."""
     return re.sub(r"\s+", " ", (p or "").strip()).upper()[:40]
+
+
+SEM_PRODUTO = [{"produto": {"$exists": False}}, {"produto": ""}, {"produto": None}]
+
+
+def achar_por_usuario(usuario: str, produto: str = ""):
+    """Acha a conta pelo usuário DENTRO do produto do app.
+    1) exatamente esse produto; 2) key antiga ainda sem produto; 3) qualquer produto (a senha é conferida
+    antes, então só serve para o app mostrar 'key de outro produto' em vez de 'senha errada')."""
+    p = norm_produto(produto)
+    if not p:                                    # app antigo que não manda produto: comportamento de antes
+        return keys.find_one({"cliente_usuario": usuario})
+    doc = keys.find_one({"cliente_usuario": usuario, "produto": p})
+    if doc:
+        return doc
+    doc = keys.find_one({"cliente_usuario": usuario, "$or": SEM_PRODUTO})
+    if doc:
+        return doc
+    return keys.find_one({"cliente_usuario": usuario})
 
 
 def publico(d: dict) -> dict:
@@ -425,7 +446,7 @@ def login_cliente(body: LoginClienteIn, request: Request):
     usuario = body.usuario.strip().lower()
     limitar("login_ip", ip, 10, 60)
     limitar("login_user", usuario, 8, 300)  # trava força bruta contra um usuário específico
-    doc = keys.find_one({"cliente_usuario": usuario})
+    doc = achar_por_usuario(usuario, body.produto or "")
     if not confere_senha(body.senha, doc.get("cliente_senha_hash") if doc else None):
         registrar("login_cliente", ip, False, usuario=usuario, detalhe="usuário/senha errados")
         return resposta(False, "bad_login", "Usuário ou senha incorretos")
@@ -462,7 +483,9 @@ def register_cliente(body: RegisterIn, request: Request):
     if doc.get("hwid") and doc["hwid"] != hwid:
         registrar("register", ip, False, key, usuario, "hwid diferente")
         return resposta(False, "hwid_mismatch", "Key já usada em outro PC")
-    if keys.find_one({"cliente_usuario": usuario}, {"_id": 1}):
+    p_reg = norm_produto(doc.get("produto") or body.produto)
+    filtro_user = {"cliente_usuario": usuario, "produto": p_reg} if p_reg else {"cliente_usuario": usuario}
+    if keys.find_one(filtro_user, {"_id": 1}):
         registrar("register", ip, False, key, usuario, "usuário já existe")
         return resposta(False, "user_taken", "Esse usuário já existe. Escolha outro.")
 
