@@ -25,7 +25,7 @@ import bcrypt
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
 from pymongo.errors import BulkWriteError, DuplicateKeyError, PyMongoError
@@ -767,7 +767,6 @@ import urllib.error
 import urllib.request
 from typing import List
 
-from fastapi.staticfiles import StaticFiles
 
 # id usado no site -> produto (igual ao que o app manda no login), preço e download
 CATALOGO = {
@@ -1116,5 +1115,11 @@ async def loja_webhook(request: Request):
     return {"ok": True}
 
 
-# o site em si (precisa vir DEPOIS das rotas /loja/api)
-app.mount("/loja", StaticFiles(directory=Path(__file__).parent / "static" / "loja", html=True), name="loja")
+# o site agora mora em ivz-store.onrender.com: o endereço antigo /loja manda o cliente para lá
+# (precisa vir DEPOIS das rotas /loja/api)
+@app.get("/loja", include_in_schema=False)
+@app.get("/loja/{resto:path}", include_in_schema=False)
+def loja_mudou(resto: str = ""):
+    if resto.startswith("api/"):
+        raise HTTPException(404, "Não encontrado")
+    return RedirectResponse(SITE_LOJA + "/", status_code=302)
