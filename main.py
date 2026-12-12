@@ -72,6 +72,7 @@ db = mongo[DB_NAME]
 keys = db["keys"]
 logs = db["logs"]
 pedidos = db["pedidos"]   # vendas feitas pelo site (loja)
+versoes = db["versoes"]   # versão mais nova de cada app (aviso de atualização)
 
 
 @asynccontextmanager
@@ -784,6 +785,48 @@ def delete_key(body: KeyIn, request: Request):
     keys.delete_one({"key": d["key"]})
     registrar("delete_key", client_ip(request), True, d["key"])
     return {"deleted": True}
+
+
+# ---------- atualizações dos apps ----------
+# Os instaladores só podem vir deste repositório: os apps também conferem este endereço.
+URL_DOWNLOADS = "https://github.com/ivensano-code/ivz-downloads/releases/download/"
+
+
+class VersaoIn(BaseModel):
+    produto: str = Field(min_length=1, max_length=40)
+    versao: str = Field(pattern=r"^\d{1,4}(\.\d{1,4}){1,3}$")
+    url: str = Field(max_length=300)
+    sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+    tamanho: int = Field(gt=0)
+    notas: str = Field(default="", max_length=1000)
+    obrigatoria: bool = False
+
+
+@app.get("/versao")
+def versao_atual(request: Request, produto: str = ""):
+    limitar("versao", client_ip(request), 60, 60)
+    try:
+        d = versoes.find_one({"_id": norm_produto(produto)})
+    except PyMongoError:
+        raise HTTPException(503, "Banco indisponível.")
+    if not d:
+        return {"versao": None}
+    return {k: d.get(k) for k in ("versao", "url", "sha256", "tamanho", "notas", "obrigatoria")}
+
+
+@app.post("/admin/versao", dependencies=[Depends(exigir_admin)])
+def publicar_versao(body: VersaoIn):
+    if not body.url.startswith(URL_DOWNLOADS) or ".." in body.url:
+        raise HTTPException(422, "O instalador precisa estar no repositório ivz-downloads.")
+    produto = norm_produto(body.produto)
+    doc = {"versao": body.versao, "url": body.url, "sha256": body.sha256.lower(), "tamanho": body.tamanho,
+           "notas": body.notas.strip(), "obrigatoria": body.obrigatoria, "publicado_em": agora()}
+    try:
+        versoes.update_one({"_id": produto}, {"$set": doc}, upsert=True)
+    except PyMongoError:
+        raise HTTPException(503, "Banco indisponível.")
+    log.info("versão publicada: %s %s", produto, body.versao)
+    return {"ok": True, "produto": produto, "versao": body.versao}
 
 
 # ----------------------------------------------------------------------
