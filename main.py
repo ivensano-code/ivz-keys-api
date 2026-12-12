@@ -222,9 +222,35 @@ def gerar_senha(n: int = 10) -> str:
 
 
 # ---------- status ----------
+def dias_pendentes(d: dict) -> Optional[int]:
+    """O tempo da key só começa a contar no 1º uso. Devolve quantos dias ela ainda vai receber
+    (None = vitalícia, ou já está contando)."""
+    if d.get("ativada_em") or d.get("ultimo_login"):
+        return None                                  # já foi usada
+    if d.get("dias"):
+        return int(d["dias"])
+    # key gerada antes desta regra e nunca usada: recebe de volta o tempo cheio
+    exp, criado = aware(d.get("expira_em")), aware(d.get("criado_em"))
+    if exp and criado:
+        return max(1, round((exp - criado).total_seconds() / 86400))
+    return None
+
+
+def ativar(d: dict) -> dict:
+    """1º uso: começa a contar o tempo. `d` é a key como estava ANTES deste uso."""
+    dias = dias_pendentes(d)
+    if dias:
+        momento = agora()
+        keys.update_one({"key": d["key"], "ativada_em": None},     # só uma vez, mesmo com 2 pedidos juntos
+                        {"$set": {"ativada_em": momento, "expira_em": momento + timedelta(days=dias)}})
+    return keys.find_one({"key": d["key"]}) or d
+
+
 def status_efetivo(d: dict) -> str:
     if d.get("status") == "bloqueado":
         return "bloqueado"
+    if dias_pendentes(d):
+        return "ativo"                               # ainda não usada: não vence
     exp = aware(d.get("expira_em"))
     if exp and agora() > exp:
         return "expirado"
@@ -256,7 +282,8 @@ def achar_por_usuario(usuario: str, produto: str = ""):
 
 
 def publico(d: dict) -> dict:
-    exp = aware(d.get("expira_em"))
+    pendente = dias_pendentes(d)
+    exp = None if pendente else aware(d.get("expira_em"))
     return {
         "key": d["key"],
         "produto": d.get("produto") or "",
@@ -267,7 +294,8 @@ def publico(d: dict) -> dict:
         "status": status_efetivo(d),
         "criado_em": iso(d.get("criado_em")),
         "expira_em": iso(exp),
-        "vitalicio": exp is None,
+        "vitalicio": exp is None and not pendente,
+        "dias_pendentes": pendente,   # key ainda não usada: o tempo não começou
         "ultimo_login": iso(d.get("ultimo_login")),
         "ip_ultimo_login": d.get("ip_ultimo_login") or "",
         "trocar_senha": bool(d.get("trocar_senha")),   # admin pediu para o cliente criar uma senha nova
@@ -340,6 +368,7 @@ def liberar_acesso(doc: dict, hwid: str, ip: str, tipo: str, usuario: str = "", 
         registrar(tipo, ip, False, key, usuario, "hwid diferente")
         return resposta(False, "hwid_mismatch", "Key já usada em outro PC")
 
+    doc = ativar(doc)
     keys.update_one({"key": key}, {"$set": {"ultimo_login": agora(), "ip_ultimo_login": ip}})
     registrar(tipo, ip, True, key, usuario)
     return resposta(True, "ok", "Key válida! Acesso liberado.", doc)
@@ -582,8 +611,9 @@ def register_cliente(body: RegisterIn, request: Request):
         registrar("register", ip, False, key, usuario, "key já registrada")
         return resposta(False, "key_registered", "Essa key já foi registrada. Use Entrar.")
 
+    ativado = ativar(doc)   # doc = como estava antes do registro
     registrar("register", ip, True, key, usuario)
-    return resposta(True, "ok", "Conta criada! Agora é só entrar.", keys.find_one({"key": key}))
+    return resposta(True, "ok", "Conta criada! Agora é só entrar.", ativado)
 
 
 # ----------------------------------------------------------------------
@@ -613,7 +643,9 @@ def _novo_doc(dias, nome="", usuario="", senha="", hwid="", produto=""):
         "hwid": (hwid or "").strip(),
         "status": "ativo",
         "criado_em": agora_,
-        "expira_em": agora_ + timedelta(days=dias) if dias else None,
+        "dias": dias or None,        # o tempo só começa a contar no 1º uso (ver ativar)
+        "ativada_em": None,
+        "expira_em": None,
         "ultimo_login": None,
         "ip_ultimo_login": "",
     }

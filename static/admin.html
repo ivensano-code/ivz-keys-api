@@ -171,7 +171,7 @@ function linha(k) {
       ${semUsuario ? "" : `<button data-a="olho" data-k="${kk}" title="Mostrar/ocultar senha" class="ml-1">👁️</button>`}</td>
     <td class="pr-3 font-mono text-xs text-zinc-400" title="${esc(k.hwid)}">${k.hwid ? esc(k.hwid.slice(0, 10)) + "…" : "—"}</td>
     <td class="pr-3"><span class="px-2 py-0.5 rounded-full border text-xs ${BADGE[k.status] || ""}">${esc(k.status)}</span></td>
-    <td class="pr-3 whitespace-nowrap">${k.vitalicio ? "Vitalício" : fmt(k.expira_em)}</td>
+    <td class="pr-3 whitespace-nowrap">${k.vitalicio ? "Vitalício" : k.dias_pendentes ? k.dias_pendentes + " dia(s) após o uso" : fmt(k.expira_em)}</td>
     <td class="pr-3 whitespace-nowrap">${fmt(k.ultimo_login)}</td>
     <td class="py-2"><div class="flex flex-wrap gap-1">
       <button data-a="copiar" data-k="${kk}" class="${btn}">Copiar Key</button>
